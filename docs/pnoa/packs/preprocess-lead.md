@@ -1,0 +1,350 @@
+<!-- GENERATED from agents/policy/agent_policy.json by scripts/agents/gen_agents.py. Do not edit; change the policy and regenerate. -->
+# Pack for `preprocess-lead`
+
+Extracts of docs/pnoa/SPEC.md relevant to your role. Read this instead of the whole spec.
+
+## 5. Target deliverables and data contract
+
+The preprocessing package must produce:
+
+1.  **Classified LAZ tiles** retained with original classes and required
+    point attributes.
+2.  **Ground-only LAZ tiles** (class 2 where valid) for terrain
+    processing/debugging.
+3.  **DTM raster** at 0.5 m target resolution where source density and
+    interpolation support it; 1.0 m fallback.
+4.  **Canopy-height raster** at 1.0 m if a compatible DSM can be
+    generated from the point cloud.
+5.  **Ground-intensity raster** at 0.5--1.0 m, plus a
+    point-count/support raster.
+6.  **Tile index** for spatial lookup.
+7.  **Manifest and processing metadata**.
+8.  **Validation report** with pass/warning/fail status.
+
+Do not fabricate detail by upsampling coarse elevation data. If 0.5 m
+output is unsupported by actual observations, produce 1.0 m or the best
+defensible resolution and record the reason.
+
+### 5.1 Recommended output layout
+
+Keep raw and processed data outside the Git repository. The root must be
+configurable.
+
+``` text
+cordoba_pnoa/
+  raw/
+    laz/
+    elevation/
+    orthophoto/
+  processed/
+    pointcloud/
+      classified/
+      ground/
+      index.json
+    terrain/
+      dtm_050cm.tif
+      dtm_100cm.tif
+      dsm_100cm.tif
+      chm_100cm.tif
+    intensity/
+      ground_intensity_050cm.tif
+      ground_count_050cm.tif
+    metadata/
+      manifest.json
+      tiles.geojson
+      processing.json
+      validation_report.json
+  logs/
+```
+
+Only create products that can be supported by the inputs. For example,
+do not create a CHM unless the DSM and DTM are valid and aligned.
+
+### 5.2 Raster requirements
+
+For each raster, record and validate:
+
+-   CRS.
+-   Transform/georeferencing.
+-   Pixel size.
+-   Width and height.
+-   Bounds.
+-   Data type.
+-   NoData value.
+-   Compression and tiling.
+-   Vertical reference.
+-   Source tiles and processing parameters.
+
+Recommended: - DTM/DSM/CHM: Float32 GeoTIFF, tiled and compressed;
+create COG if the installed GDAL tooling supports it. - Intensity:
+Float32 or an appropriate native-preserving type, with documented
+scaling. - Ground count: UInt16/UInt32 as appropriate. - NoData: use a
+consistent explicit value (e.g. -9999 for float rasters), never conflate
+zero elevation/intensity with NoData.
+
+## 7. Preprocessing project structure
+
+Prefer a separate preprocessing package or scripts directory, without
+introducing heavy PDAL/GDAL dependencies into ACRMapGenerator's normal
+runtime unless the project already requires them.
+
+Suggested layout (adapt to repository conventions):
+
+``` text
+scripts/pnoa/
+  README.md
+  config.example.yaml
+  inspect_laz.py
+  download_manifest.py
+  preprocess_lidar.py
+  generate_dtm.py
+  generate_dsm.py
+  generate_canopy.py
+  generate_intensity.py
+  build_tile_index.py
+  validate_dataset.py
+
+tests/pnoa/
+  fixtures/
+  test_inspect_laz.py
+  test_preprocess_lidar.py
+  test_generate_dtm.py
+  test_raster_metadata.py
+  test_tile_index.py
+```
+
+If the repository prefers a separate package, use
+e.g. `tools/pnoa_preprocessor/`. Do not duplicate code between scripts;
+implement reusable functions in a package and keep scripts as thin CLIs.
+
+## 8. Python dependencies
+
+Use existing project dependencies where practical. Keep
+preprocessing-only dependencies isolated.
+
+Suggested libraries:
+
+-   `laspy` + `lazrs`: LAS/LAZ reading and writing.
+-   `numpy`: numeric arrays.
+-   `rasterio`: raster read/write and windowed access.
+-   `pyproj`: CRS transformations.
+-   `scipy`: interpolation/spatial operations where needed.
+-   `shapely`: route buffers and geometry.
+-   `geopandas`: optional tile index/GeoJSON support.
+-   `pdal`: optional/strongly recommended for robust point-cloud
+    pipelines and rasterisation.
+-   `GDAL`: raster utilities and COG creation, preferably via
+    conda-forge if binary installation is difficult.
+
+Do not add all dependencies to the core application if only the
+preprocessing scripts need them. Pin or constrain tested versions and
+document the supported installation method. Avoid requiring both PDAL
+and custom implementations for the same operation without a clear
+reason.
+
+## 9. Preprocessing modules and behaviour
+
+### 9.1 `inspect_laz.py`
+
+Implement a CLI and reusable inspection function.
+
+Inputs: - One LAZ file or a directory/glob of LAZ files.
+
+Outputs: - JSON report per file and combined summary.
+
+Inspect: - LAS version and point format. - Header bounds, scales,
+offsets and point count. - CRS/VLR/EVLR information. - Classification
+histogram. - Return-number histogram. - Intensity min/max and
+quantiles. - RGB/NIR dimensions if present. - GPS time presence. -
+Approximate density using point count divided by XY extent (label this
+as an estimate; avoid misleading edge effects). - Duplicate/invalid
+coordinate checks where feasible.
+
+The inspection must not modify input files.
+
+### 9.2 `download_manifest.py`
+
+This module may assist with downloading, but the first milestone can
+accept manually downloaded CNIG tiles.
+
+Requirements: - Never scrape or bypass access controls. - Use only
+official/public download endpoints or user-provided URLs. - Support
+resumable downloads if the endpoint permits. - Verify file size and
+checksum when available. - Write a source manifest. - Never overwrite a
+file with a different checksum without confirmation. - If CNIG's
+catalogue requires interactive tile selection or terms acceptance,
+document the manual download procedure instead of implementing brittle
+scraping.
+
+### 9.3 `preprocess_lidar.py`
+
+Requirements: - Preserve original LAZ files unchanged. - Create derived
+files in a separate output directory. - Preserve all relevant attributes
+and classification in the classified derivative. - Create ground-only
+derivatives using valid ground classification (typically ASPRS class 2;
+verify actual source semantics). - Optionally create vegetation/building
+subsets for downstream use. - Reproject only when needed. - Preserve
+source Z and document any vertical transformation. - Spatially clip to
+the pilot route plus configurable buffer, but retain full source tiles
+or a reproducible reference to them. - Write per-output metadata and
+checksums.
+
+Do not reclassify the source cloud silently. If classification
+correction is required, make it an explicit optional processing stage
+with separate outputs and logs.
+
+### 9.4 `generate_dtm.py`
+
+Inputs: - Ground-classified points, or an official PNOA MDT product if
+chosen as the DTM source. - Target extent and resolution. -
+Interpolation configuration.
+
+Requirements: - Prefer official PNOA MDT where its coverage, resolution,
+vertical reference and quality meet requirements. - Otherwise derive
+terrain from valid ground returns. - Evaluate TIN/linear interpolation
+versus IDW; choose based on measured results, not assumption. - Avoid
+bridging large data gaps or extrapolating across water/voids without
+explicit policy. - Preserve NoData masks. - Support tiled/windowed
+processing to avoid loading province-scale clouds into memory. - Use a
+buffer around processing extents to avoid edge artefacts. - Produce 0.5
+m only where source density supports it; otherwise produce 1.0 m or
+coarser defensible resolution. - Record algorithm, parameters, source
+tile IDs and software versions.
+
+Do not treat an IDW raster as equivalent to a breakline-preserving
+terrain model. Evaluate road cuts, embankments, ditches and sharp slopes
+for smoothing artefacts.
+
+### 9.5 `generate_dsm.py` and `generate_canopy.py`
+
+If required by ACR's current canopy provider:
+
+-   Generate a surface model from suitable first/maximum returns or a
+    documented DSM source.
+-   Align DSM and DTM exactly (same CRS, transform, resolution,
+    dimensions and NoData mask).
+-   Compute `CHM = DSM - DTM`.
+-   Clamp or flag implausible negative/positive values according to a
+    documented QA policy; do not silently hide anomalies.
+-   Preserve buildings and trees in source data where downstream
+    processing requires them.
+-   Do not label DSM-minus-DTM as a tree-only canopy model: it includes
+    buildings and other above-ground objects unless separately
+    classified/masked.
+
+If ACR only needs vegetation height, use appropriate vegetation classes
+and/or mask buildings.
+
+### 9.6 `generate_intensity.py`
+
+Requirements: - Use ground-classified returns for the ground-intensity
+product, unless the existing ACR algorithm specifies another filter. -
+Preserve raw intensity values and document sensor/source limitations. -
+Generate mean intensity and a separate valid-point count/support
+raster. - Support 0.5 m and 1.0 m cells; select resolution based on
+actual point support. - Define empty-cell NoData. - Do not assume
+intensity is radiometrically calibrated or universally distinguishes
+asphalt from soil. - Compare intensity distributions on known road and
+non-road samples before relying on intensity for road extraction. - Keep
+point-cloud-based sampling available as ACR's existing algorithm may
+require actual observations.
+
+### 9.7 `build_tile_index.py`
+
+Build a spatial index of LAZ tiles.
+
+Each record must include: - Stable tile ID. - Relative path. - Bounds in
+target CRS. - Source CRS. - Point count. - Class histogram (if
+available). - Acquisition/source metadata. - Checksum. - Vertical
+reference status.
+
+The index must support fast selection of all tiles intersecting a route
+bounding box plus buffer. Use GeoJSON, GeoPackage, SQLite/RTree or the
+repository's existing index format. Prefer existing project conventions.
+
+### 9.8 `validate_dataset.py`
+
+Produce machine-readable and human-readable reports.
+
+Validate: - All expected files exist and are readable. - CRS and
+georeferencing are valid. - Raster bounds/resolution align. - DTM has
+plausible elevations and no unexpected voids. - LAZ tiles have expected
+attributes/classes. - Tile index bounds match file headers. - Tile seams
+have no unexplained large discontinuities. - Vertical reference is known
+or explicitly flagged. - Output manifest references all inputs and
+outputs. - Checksums match. - No output is silently derived from a
+fallback source.
+
+Return non-zero exit code on hard failures. Warnings must be
+distinguishable from failures.
+
+## 11. Configuration
+
+Use a YAML or TOML configuration file. Example:
+
+``` yaml
+dataset:
+  name: cordoba_pnoa_pilot
+  root: /data/cordoba_pnoa
+  horizontal_crs: EPSG:25830
+  vertical_reference_status: verify
+  source_product: PNOA_LIDAR_THIRD_COVERAGE
+
+processing:
+  target_dtm_resolution_m: 0.5
+  fallback_dtm_resolution_m: 1.0
+  canopy_resolution_m: 1.0
+  intensity_resolution_m: 0.5
+  ground_class_codes: [2]
+  preserve_original_laz: true
+  create_ground_laz: true
+  create_classified_laz: true
+  create_intensity_count_raster: true
+  raster_format: GTiff
+  create_cog: true
+
+pilot:
+  route_file: ./pilot/cordoba_stage.geojson
+  corridor_buffer_m: 60
+  tile_buffer_m: 100
+
+validation:
+  require_known_vertical_reference: true
+  fail_on_missing_crs: true
+  fail_on_raster_misalignment: true
+```
+
+These are defaults, not hard-coded assumptions. The agent must reconcile
+corridor/buffer parameters with actual ACRMapGenerator settings and
+avoid duplicating conflicting configuration.
+
+## 16. Performance and storage
+
+-   Process in spatial tiles/windows; do not load province-scale
+    LAZ/raster data into RAM.
+-   Use COG or tiled GeoTIFF for windowed raster access.
+-   Use LAZ for point-cloud storage.
+-   Cache decompressed/query results where appropriate.
+-   Avoid duplicate processing of overlapping tiles.
+-   Make processing idempotent: unchanged inputs/configuration should
+    reuse valid outputs.
+-   Use checksums and configuration fingerprints to invalidate stale
+    outputs.
+-   Log processing duration, memory-intensive stages and output sizes.
+-   Keep raw source files immutable.
+
+## 17. Error handling and observability
+
+Every CLI command must: - Validate arguments and input paths. - Emit
+clear actionable errors. - Log input/output files and key processing
+parameters. - Return non-zero exit status on hard failure. - Distinguish
+warnings from failures. - Avoid silently continuing after CRS, vertical
+datum or missing-data errors.
+
+Common error messages should identify: - Missing source tile. -
+Unsupported LAS point format. - Missing classification field. - Missing
+intensity/return fields. - Unknown or incompatible CRS. - Unknown
+vertical reference. - Raster grid mismatch. - Insufficient ground-point
+support. - No tile intersecting requested route. - Incomplete
+manifest/checksum.
+

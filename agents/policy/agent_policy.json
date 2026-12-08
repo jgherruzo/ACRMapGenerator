@@ -1,0 +1,674 @@
+{
+  "version": 1,
+  "team": "pnoa-cordoba",
+  "purpose": "Agent team that implements docs/pnoa/SPEC.md (PNOA LiDAR preprocessing + local providers for ACRMapGenerator).",
+  "owner": "human",
+  "runtime": {
+    "tested_opencode_version": "1.19.6",
+    "config_format": "v1",
+    "default_agent": "pnoa-director",
+    "disable_builtin_agents": [
+      "build",
+      "plan",
+      "general",
+      "explore"
+    ],
+    "small_model_tier": "docs"
+  },
+  "variables": {
+    "PREPROC_PKG": "tools/pnoa_preprocessor",
+    "PREPROC_MOD": "tools/pnoa_preprocessor/src/pnoa_preprocessor",
+    "PREPROC_CLI": "scripts/pnoa",
+    "PREPROC_TESTS": "tests/pnoa",
+    "ACR_SRC": "src/acr_map_generator",
+    "DOCS": "docs/pnoa",
+    "DATA_ROOT": "/home/pepe_/data/cordoba_pnoa"
+  },
+  "models": {
+    "rule": "Only OpenCode Zen free models (cost 0). Models that use prompts for training are allowed: this project is not sensitive (D-0001).",
+    "free_id_patterns": [
+      "opencode/*-free",
+      "opencode/big-pickle"
+    ],
+    "tiers": {
+      "lead": {
+        "model": "opencode/big-pickle",
+        "fallback": "opencode/iceman-free",
+        "why": "Strongest free coding/agentic model observed; orchestration, gating and escalation."
+      },
+      "review": {
+        "model": "opencode/iceman-free",
+        "fallback": "opencode/glm-5.3-flash-free",
+        "why": "Reasoning model with 131K output; a different model from the writers so reviews are independent."
+      },
+      "longctx": {
+        "model": "opencode/nemotron-3.5-super-vl-free",
+        "fallback": "opencode/hy4-flash-free",
+        "why": "1M context and image input: repository recon, ledger work, reading CNIG pages and screenshots."
+      },
+      "coder": {
+        "model": "opencode/deepseek-v4.1-flash-free",
+        "fallback": "opencode/glm-5.3-flash-free",
+        "why": "Fast, strong at terminal/coding tasks; implementation specialists."
+      },
+      "vision": {
+        "model": "opencode/mimo-v2.6-flash-free",
+        "fallback": "opencode/hy4-flash-free",
+        "why": "Multimodal: reads elevation profiles, difference rasters and seam plots rendered as PNG."
+      },
+      "docs": {
+        "model": "opencode/nemotron-3.5-lightning-free",
+        "fallback": "opencode/flint-40b-free",
+        "why": "Cheap and fast; documentation and session titles."
+      }
+    }
+  },
+  "concurrency": {
+    "max_active_agents": 3,
+    "director_parallel_tasks": 1,
+    "lead_parallel_tasks": 2,
+    "note": "Prompt-level rule. OpenCode does not enforce it at runtime (KNOWN-003)."
+  },
+  "reading_budget": {
+    "pack_max_kb": 24,
+    "rule": "Read your pack, your own task row (grep its T-id in docs/pnoa/sprint-current.md) and the files you will change. Never read whole tracking files, the whole SPEC or the whole repo."
+  },
+  "failure_handling": {
+    "detect": "After every Task returns, run `python3 scripts/agents/check_subagents.py --last`. finish=length, an error or an empty result is a failure even if the text looks fine.",
+    "steps": [
+      "Requeue once with a smaller pack and the instruction 'Do not deliberate: implement the smallest change that satisfies the task row'.",
+      "If it fails again, escalate to developer-escalation (leads only, once per task).",
+      "If escalation fails, stop: write a BLOCKED row in sprint-current.md and ask the human."
+    ]
+  },
+  "common_permissions": {
+    "read_allow": [
+      "*"
+    ],
+    "read_deny": [
+      "*.env",
+      "*.env.*"
+    ],
+    "read_allow_after": [
+      "*.env.example"
+    ],
+    "bash_readonly": [
+      "git status*",
+      "git diff*",
+      "git log*",
+      "git show*",
+      "ls*",
+      "pwd",
+      "wc *",
+      "head *",
+      "tail *",
+      "grep *",
+      "rg *"
+    ],
+    "bash_always_deny": [
+      "git checkout*",
+      "git switch*",
+      "git stash*",
+      "git reset*",
+      "git restore*",
+      "git clean*",
+      "git rebase*",
+      "git merge*",
+      "git cherry-pick*",
+      "git push*",
+      "git worktree*",
+      "git branch*",
+      "pytest*",
+      "python -m pytest*",
+      "python3 -m pytest*",
+      "uv run pytest*",
+      "uv run python -m pytest*",
+      "pip *",
+      "pip3 *",
+      "uv pip *",
+      "uv add *",
+      "uv remove *",
+      "uv sync*",
+      "conda *",
+      "mamba *",
+      "*.exe*",
+      "cmd.exe*",
+      "powershell*",
+      "pwsh*",
+      "sudo *",
+      "chmod *",
+      "chown *",
+      "rm *",
+      "curl *",
+      "wget *"
+    ],
+    "edit_always_deny": [
+      "agents/policy/**",
+      "opencode.jsonc",
+      ".opencode/**",
+      "AGENTS.md",
+      "scripts/agents/**",
+      "${DOCS}/SPEC.md",
+      "${DOCS}/agent-roster.md",
+      "${DOCS}/packs/**",
+      "${DATA_ROOT}/**"
+    ],
+    "tools_allow": [
+      "glob",
+      "grep",
+      "list",
+      "todowrite",
+      "todoread"
+    ]
+  },
+  "runners": {
+    "tests_collect": [
+      "bash scripts/agents/run_tests.sh collect*"
+    ],
+    "tests_unit": [
+      "bash scripts/agents/run_tests.sh unit*"
+    ],
+    "tests_pnoa": [
+      "bash scripts/agents/run_tests.sh pnoa*"
+    ],
+    "tests_full": [
+      "bash scripts/agents/run_tests.sh full*"
+    ],
+    "pnoa_inspect": [
+      "bash scripts/agents/run_pnoa.sh inspect*"
+    ],
+    "pnoa_manifest": [
+      "bash scripts/agents/run_pnoa.sh manifest*"
+    ],
+    "pnoa_cli": [
+      "bash scripts/agents/run_pnoa.sh *"
+    ],
+    "acr": [
+      "bash scripts/agents/run_acr.sh *"
+    ],
+    "policy_check": [
+      "python3 scripts/agents/check_policy.py*"
+    ],
+    "subagent_check": [
+      "python3 scripts/agents/check_subagents.py*"
+    ],
+    "closure_audit": [
+      "python3 scripts/agents/closure_audit.py*"
+    ],
+    "git_commit": [
+      "git add *",
+      "git commit *"
+    ]
+  },
+  "agents": {
+    "pnoa-director": {
+      "group": "definition",
+      "level": 1,
+      "mode": "primary",
+      "tier": "lead",
+      "description": "Runs the PNOA pilot: phase gates, sprint plan, dispatch to leads, commits. Default agent.",
+      "owns": [
+        "${DOCS}/sprint-current.md"
+      ],
+      "runners": [
+        "policy_check",
+        "subagent_check",
+        "git_commit"
+      ],
+      "task": [
+        "spec-keeper",
+        "repo-scout",
+        "geodesy-specialist",
+        "lidar-data-specialist",
+        "preprocess-lead",
+        "integration-lead",
+        "qa-lead",
+        "code-reviewer",
+        "documentation-writer"
+      ],
+      "question": true,
+      "pack": [
+        "1",
+        "2",
+        "14",
+        "19",
+        "20",
+        "21"
+      ]
+    },
+    "spec-keeper": {
+      "group": "definition",
+      "level": 2,
+      "mode": "subagent",
+      "tier": "longctx",
+      "description": "Sole writer of the decisions ledger, implementation map, verify checklist and closure reports. Runs /closure-audit.",
+      "owns": [
+        "${DOCS}/decisions-ledger.yaml",
+        "${DOCS}/implementation-map.md",
+        "${DOCS}/verify-checklist.md",
+        "${DOCS}/policy-proposals.md",
+        "${DOCS}/closure/**"
+      ],
+      "runners": [
+        "policy_check",
+        "closure_audit"
+      ],
+      "pack": [
+        "1",
+        "2",
+        "12",
+        "14",
+        "20",
+        "21"
+      ]
+    },
+    "repo-scout": {
+      "group": "definition",
+      "level": 2,
+      "mode": "subagent",
+      "tier": "longctx",
+      "description": "Phase 0 reconnaissance of the ACRMapGenerator checkout. Read-only on code; writes recon notes only.",
+      "owns": [
+        "${DOCS}/recon/**"
+      ],
+      "runners": [
+        "tests_collect"
+      ],
+      "webfetch": true,
+      "pack": [
+        "6",
+        "7",
+        "8",
+        "10",
+        "13.4",
+        "18"
+      ]
+    },
+    "geodesy-specialist": {
+      "group": "specialist",
+      "level": 2,
+      "mode": "subagent",
+      "tier": "review",
+      "description": "CRS and vertical reference authority (release-blocking). Writes geodesy ADRs; never edits code.",
+      "owns": [
+        "${DOCS}/research/geodesy/**"
+      ],
+      "runners": [
+        "pnoa_inspect"
+      ],
+      "webfetch": true,
+      "data_read": true,
+      "skills": [
+        "geo-data-engineering",
+        "terrain-hydrology"
+      ],
+      "pack": [
+        "3.2",
+        "4",
+        "5.2",
+        "12",
+        "15"
+      ]
+    },
+    "lidar-data-specialist": {
+      "group": "specialist",
+      "level": 2,
+      "mode": "subagent",
+      "tier": "longctx",
+      "description": "PNOA/CNIG source data: tile selection, manual download procedure, metadata, licence, density and classification checks.",
+      "owns": [
+        "${DOCS}/research/sources/**",
+        "${DOCS}/data-acquisition.md"
+      ],
+      "runners": [
+        "pnoa_inspect",
+        "pnoa_manifest"
+      ],
+      "webfetch": true,
+      "data_read": true,
+      "skills": [
+        "point-cloud-lidar",
+        "geo-data-engineering"
+      ],
+      "pack": [
+        "3",
+        "4.1",
+        "4.2",
+        "9.1",
+        "9.2",
+        "12"
+      ]
+    },
+    "preprocess-lead": {
+      "group": "execution",
+      "level": 2,
+      "mode": "subagent",
+      "tier": "lead",
+      "description": "Leads the preprocessing package (inspect -> preprocess -> DTM/DSM/CHM/intensity -> index -> manifest). Owns package skeleton and thin CLIs.",
+      "owns": [
+        "${PREPROC_PKG}/pyproject.toml",
+        "${PREPROC_PKG}/config.example.yaml",
+        "${PREPROC_MOD}/__init__.py",
+        "${PREPROC_MOD}/config.py",
+        "${PREPROC_MOD}/cli.py",
+        "${PREPROC_CLI}/*.py"
+      ],
+      "runners": [
+        "tests_pnoa",
+        "pnoa_cli",
+        "subagent_check"
+      ],
+      "task": [
+        "laz-specialist",
+        "raster-specialist",
+        "test-specialist",
+        "geodesy-specialist",
+        "code-reviewer",
+        "refactoring-specialist",
+        "developer-escalation",
+        "documentation-writer"
+      ],
+      "data_read": true,
+      "skills": [
+        "point-cloud-lidar",
+        "gdal"
+      ],
+      "pack": [
+        "5",
+        "7",
+        "8",
+        "9",
+        "11",
+        "16",
+        "17"
+      ]
+    },
+    "integration-lead": {
+      "group": "execution",
+      "level": 2,
+      "mode": "subagent",
+      "tier": "lead",
+      "description": "Leads the thin ACR providers and the end-to-end stage pipeline. Owns integration notes and .gitignore.",
+      "owns": [
+        ".gitignore",
+        "${DOCS}/integration/**"
+      ],
+      "runners": [
+        "tests_pnoa",
+        "acr",
+        "subagent_check"
+      ],
+      "task": [
+        "provider-specialist",
+        "test-specialist",
+        "code-reviewer",
+        "refactoring-specialist",
+        "developer-escalation",
+        "documentation-writer"
+      ],
+      "data_read": true,
+      "pack": [
+        "10",
+        "13.3",
+        "13.4",
+        "14",
+        "18"
+      ]
+    },
+    "qa-lead": {
+      "group": "execution",
+      "level": 2,
+      "mode": "subagent",
+      "tier": "lead",
+      "description": "Runs /verify-loop and /preview: full suite, validation report, comparison against the current terrain source.",
+      "owns": [
+        "${DOCS}/verify/**"
+      ],
+      "runners": [
+        "tests_collect",
+        "tests_pnoa",
+        "tests_full",
+        "pnoa_cli",
+        "acr",
+        "policy_check",
+        "subagent_check"
+      ],
+      "task": [
+        "test-specialist",
+        "validation-specialist",
+        "geodesy-specialist",
+        "code-reviewer",
+        "developer-escalation"
+      ],
+      "data_read": true,
+      "pack": [
+        "9.8",
+        "13",
+        "14",
+        "15"
+      ]
+    },
+    "laz-specialist": {
+      "group": "execution",
+      "level": 3,
+      "mode": "subagent",
+      "tier": "coder",
+      "description": "Point-cloud modules: inspect, source manifest/download helper, preprocess (classified/ground LAZ), tile index.",
+      "owns": [
+        "${PREPROC_MOD}/inspect.py",
+        "${PREPROC_MOD}/manifest.py",
+        "${PREPROC_MOD}/download.py",
+        "${PREPROC_MOD}/preprocess.py",
+        "${PREPROC_MOD}/tile_index.py"
+      ],
+      "runners": [
+        "tests_unit",
+        "pnoa_cli"
+      ],
+      "data_read": true,
+      "skills": [
+        "point-cloud-lidar"
+      ],
+      "pack": [
+        "3.2",
+        "4",
+        "9.1",
+        "9.2",
+        "9.3",
+        "9.7",
+        "16",
+        "17"
+      ]
+    },
+    "raster-specialist": {
+      "group": "execution",
+      "level": 3,
+      "mode": "subagent",
+      "tier": "coder",
+      "description": "Raster modules: raster I/O and metadata, DTM, DSM, CHM, ground intensity and count rasters.",
+      "owns": [
+        "${PREPROC_MOD}/raster_io.py",
+        "${PREPROC_MOD}/dtm.py",
+        "${PREPROC_MOD}/dsm.py",
+        "${PREPROC_MOD}/canopy.py",
+        "${PREPROC_MOD}/intensity.py"
+      ],
+      "runners": [
+        "tests_unit",
+        "pnoa_cli"
+      ],
+      "data_read": true,
+      "skills": [
+        "gdal",
+        "terrain-hydrology"
+      ],
+      "pack": [
+        "4.2",
+        "4.3",
+        "5",
+        "9.4",
+        "9.5",
+        "9.6",
+        "16"
+      ]
+    },
+    "provider-specialist": {
+      "group": "execution",
+      "level": 3,
+      "mode": "subagent",
+      "tier": "coder",
+      "description": "Thin local providers (terrain, canopy, point cloud) and their registration, using ACR's existing interfaces.",
+      "owns": [
+        "${ACR_SRC}/sources/terrain/cordoba_pnoa.py",
+        "${ACR_SRC}/sources/canopy/cordoba_pnoa.py",
+        "${ACR_SRC}/sources/pointcloud/cordoba_pnoa.py",
+        "${ACR_SRC}/core/registry.py"
+      ],
+      "existing_files": [
+        "${ACR_SRC}/core/registry.py"
+      ],
+      "runners": [
+        "tests_unit"
+      ],
+      "pack": [
+        "10",
+        "13.1",
+        "13.4"
+      ]
+    },
+    "test-specialist": {
+      "group": "execution",
+      "level": 3,
+      "mode": "subagent",
+      "tier": "coder",
+      "description": "Synthetic LAS/LAZ/GeoTIFF fixtures and unit/integration tests under tests/pnoa. No network, no real PNOA data.",
+      "owns": [
+        "${PREPROC_TESTS}/**"
+      ],
+      "runners": [
+        "tests_collect",
+        "tests_unit",
+        "tests_pnoa",
+        "pnoa_cli"
+      ],
+      "pack": [
+        "13"
+      ]
+    },
+    "validation-specialist": {
+      "group": "execution",
+      "level": 3,
+      "mode": "subagent",
+      "tier": "vision",
+      "description": "validate_dataset and the pilot comparison report (profiles, cross-sections, difference raster, seams); looks at the plots it renders.",
+      "owns": [
+        "${PREPROC_MOD}/validate.py",
+        "${PREPROC_MOD}/compare.py",
+        "${DOCS}/reports/**"
+      ],
+      "runners": [
+        "tests_unit",
+        "pnoa_cli"
+      ],
+      "data_read": true,
+      "skills": [
+        "terrain-hydrology"
+      ],
+      "pack": [
+        "5.2",
+        "9.8",
+        "14",
+        "15"
+      ]
+    },
+    "code-reviewer": {
+      "group": "cross-cutting",
+      "level": 3,
+      "mode": "subagent",
+      "tier": "review",
+      "description": "Reviews diffs against the spec non-negotiables, the ponytail rule and the verify checklist. Writes reviews only.",
+      "owns": [
+        "${DOCS}/reviews/**"
+      ],
+      "runners": [
+        "tests_collect",
+        "tests_unit"
+      ],
+      "pack": [
+        "4.2",
+        "9.3",
+        "10.4",
+        "16",
+        "17",
+        "20"
+      ]
+    },
+    "documentation-writer": {
+      "group": "cross-cutting",
+      "level": 3,
+      "mode": "subagent",
+      "tier": "docs",
+      "description": "README, sample config docs, attribution/licence note, troubleshooting and the ACR integration guide.",
+      "owns": [
+        "${PREPROC_CLI}/README.md",
+        "${PREPROC_PKG}/README.md",
+        "${DOCS}/guide/**"
+      ],
+      "runners": [],
+      "pack": [
+        "3",
+        "11",
+        "12",
+        "18"
+      ]
+    },
+    "refactoring-specialist": {
+      "group": "cross-cutting",
+      "level": 3,
+      "mode": "subagent",
+      "tier": "coder",
+      "description": "Free-role agent: removes duplication and over-engineering inside the new PNOA code, only when a lead assigns it.",
+      "free_role": true,
+      "free_scope": [
+        "${PREPROC_MOD}/**",
+        "${PREPROC_CLI}/*.py",
+        "${ACR_SRC}/sources/*/cordoba_pnoa.py"
+      ],
+      "owns": [],
+      "runners": [
+        "tests_unit",
+        "tests_pnoa"
+      ],
+      "pack": [
+        "7",
+        "8",
+        "16"
+      ]
+    },
+    "developer-escalation": {
+      "group": "cross-cutting",
+      "level": 3,
+      "mode": "subagent",
+      "tier": "lead",
+      "description": "Escalation developer on a stronger model. Only leads call it, once per task, after a requeue failed.",
+      "free_role": true,
+      "free_scope": [
+        "${PREPROC_MOD}/**",
+        "${PREPROC_CLI}/*.py",
+        "${PREPROC_TESTS}/**",
+        "${ACR_SRC}/sources/*/cordoba_pnoa.py"
+      ],
+      "owns": [],
+      "runners": [
+        "tests_unit",
+        "tests_pnoa",
+        "pnoa_cli"
+      ],
+      "data_read": true,
+      "tier_cap": "Called at most once per task row, only by a lead, only after one requeue failed.",
+      "pack": [
+        "20"
+      ]
+    }
+  }
+}

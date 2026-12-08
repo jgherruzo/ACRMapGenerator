@@ -40,3 +40,6 @@ locations/*
 # Build output of the small .NET tools
 tools/**/bin/
 tools/**/obj/
+scripts/agents/runner.env
+tools/pnoa_preprocessor/config.local.yaml
+**/__oc_probe__*

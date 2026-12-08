@@ -1,0 +1,136 @@
+{
+  "_format": "JSON, which is valid YAML. Writer: spec-keeper. Every entry needs a source and a check (an E_* code from check_policy.py, a pytest node id, or 'pending' plus the T-id that adds it).",
+  "decisions": [
+    {
+      "id": "D-0001",
+      "date": "2026-12-08",
+      "sprint": 0,
+      "decision": "Use only OpenCode Zen free models, including ones whose providers may use prompts for training; the project is not sensitive.",
+      "source": "Human instruction, 2026-12-08 team design request.",
+      "check": "E_MODEL_NOT_FREE",
+      "status": "active"
+    },
+    {
+      "id": "D-0002",
+      "date": "2026-12-08",
+      "sprint": 0,
+      "decision": "Free models may disappear: every tier has a fallback, and model ids are checked against `opencode models opencode` at runtime.",
+      "source": "OpenCode Zen docs say free models are available for a limited time; CLI 1.19.6 catalogue differed from the docs page on 2026-12-08.",
+      "check": "E_MODEL_UNAVAILABLE",
+      "status": "active"
+    },
+    {
+      "id": "D-0003",
+      "date": "2026-12-08",
+      "sprint": 0,
+      "decision": "agents/policy/agent_policy.json is the single source of truth; all team files are generated from it and only the human edits it.",
+      "source": "Lesson P1 (permissions lessons).",
+      "check": "E_POLICY_DRIFT",
+      "status": "active"
+    },
+    {
+      "id": "D-0004",
+      "date": "2026-12-08",
+      "sprint": 0,
+      "decision": "No 'ask' anywhere; each rule list starts with a catch-all deny; built-in agents are disabled and pnoa-director is the default agent.",
+      "source": "Lessons P2 and the no-prompt requirement; OpenCode resolves the last matching rule.",
+      "check": "E_ASK, E_ORDER, E_DEFAULT_AGENT, E_BUILTIN",
+      "status": "active"
+    },
+    {
+      "id": "D-0005",
+      "date": "2026-12-08",
+      "sprint": 0,
+      "decision": "docs/pnoa/SPEC.md is sealed.",
+      "source": "Spec as delivered by the human on 2026-12-08.",
+      "sha256": "1b9d92658085562d78da4a79e32a8e355985e318162efc896169786eebbbd463",
+      "check": "E_SPEC_HASH",
+      "status": "active"
+    },
+    {
+      "id": "D-0006",
+      "date": "2026-12-08",
+      "sprint": 0,
+      "decision": "One writer per file; free-role agents (refactoring-specialist, developer-escalation) are the declared exceptions.",
+      "source": "Lesson P9.",
+      "check": "E_OWNER_CONFLICT, E_HUMAN_ONLY",
+      "status": "active"
+    },
+    {
+      "id": "D-0007",
+      "date": "2026-12-08",
+      "sprint": 0,
+      "decision": "Tests run only through scripts/agents/run_tests.sh; the full suite only for qa-lead in /verify-loop.",
+      "source": "Lesson P8.",
+      "check": "E_RUNNER_BYPASS",
+      "status": "active"
+    },
+    {
+      "id": "D-0008",
+      "date": "2026-12-08",
+      "sprint": 0,
+      "decision": "No branch-changing git commands in the shared tree; only the director commits; delivery means the commit is on the sprint branch.",
+      "source": "Lesson P7.",
+      "check": "E_GIT_TREE, closure_audit:commits_on_branch",
+      "status": "active"
+    },
+    {
+      "id": "D-0009",
+      "date": "2026-12-08",
+      "sprint": 0,
+      "decision": "At most 3 active agents: director 1 Task in flight, leads 2 parallel Tasks.",
+      "source": "Practice 5.",
+      "check": "E_CONCURRENCY",
+      "status": "active",
+      "known": "KNOWN-003: prompt-level only, not enforced by OpenCode."
+    },
+    {
+      "id": "D-0010",
+      "date": "2026-12-08",
+      "sprint": 0,
+      "decision": "Every agent reads a generated pack under 24 KB instead of the whole spec.",
+      "source": "Lesson P6.",
+      "check": "E_PACK",
+      "status": "active"
+    },
+    {
+      "id": "D-0011",
+      "date": "2026-12-08",
+      "sprint": 0,
+      "decision": "Escalation is a real agent (developer-escalation, lead tier) callable only by leads.",
+      "source": "Lesson P4.",
+      "check": "E_TASK_GRAPH",
+      "status": "active"
+    },
+    {
+      "id": "D-0012",
+      "date": "2026-12-08",
+      "sprint": 0,
+      "decision": "Raw LAZ inputs are immutable: frozen read-only on disk and checksummed in the manifest.",
+      "source": "SPEC 3.2, 9.3, 16.",
+      "check": "pending",
+      "pending_task": "T-validate (validate.py: raw checksums against manifest)",
+      "status": "pending_check"
+    },
+    {
+      "id": "D-0013",
+      "date": "2026-12-08",
+      "sprint": 0,
+      "decision": "Vertical reference 'unknown' blocks production use of the dataset.",
+      "source": "SPEC 4.2.",
+      "check": "pending",
+      "pending_task": "T-validate (validate.py fails production mode when status is unknown) + test in tests/pnoa",
+      "status": "pending_check"
+    },
+    {
+      "id": "D-0014",
+      "date": "2026-12-08",
+      "sprint": 0,
+      "decision": "No output may be silently derived from a fallback source; fallbacks are recorded in the manifest.",
+      "source": "SPEC 3.1, 9.8.",
+      "check": "pending",
+      "pending_task": "T-validate",
+      "status": "pending_check"
+    }
+  ]
+}

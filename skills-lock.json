@@ -1,0 +1,33 @@
+{
+  "skills": {
+    "gdal": {
+      "commit": "a203446cb997cd1dbf054918b1021a6040b69824",
+      "computedHash": "146c09e6471b1a7324670dbcfe6d8efb2f68ae201789241584439cbcd8c17141",
+      "skillPath": "skills/gdal/SKILL.md",
+      "source": "isaaccorley/geospatial-skills",
+      "sourceType": "github"
+    },
+    "geo-data-engineering": {
+      "commit": "b3a642db8ea0a8580ba87af8ce3d3a6c88d3c0f9",
+      "computedHash": "d6362133f3038fdd77297d9a787da46102a96e3ab7f5ae4db61fd6ddd6e8a3d5",
+      "skillPath": "skills/geo-data-engineering/SKILL.md",
+      "source": "muend/geoai-skills",
+      "sourceType": "github"
+    },
+    "point-cloud-lidar": {
+      "commit": "b3a642db8ea0a8580ba87af8ce3d3a6c88d3c0f9",
+      "computedHash": "dd6b1050fea08c9183a69a1febb784a71cb34f689232ee7ac89b66541182427d",
+      "skillPath": "skills/point-cloud-lidar/SKILL.md",
+      "source": "muend/geoai-skills",
+      "sourceType": "github"
+    },
+    "terrain-hydrology": {
+      "commit": "b3a642db8ea0a8580ba87af8ce3d3a6c88d3c0f9",
+      "computedHash": "61287ae2bde4e17c99bbc66a01cd467acbd6c7a99d78e4ee481774b17c0de969",
+      "skillPath": "skills/terrain-hydrology/SKILL.md",
+      "source": "muend/geoai-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

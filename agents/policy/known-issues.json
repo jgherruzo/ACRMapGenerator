@@ -1,0 +1,40 @@
+{
+  "_note": "Known holes, recorded instead of hidden (lesson P3). Owner: human. Each entry: id, what, why accepted, how it is watched. Probe ids listed in 'probes' are expected deviations for oc_live_test.py.",
+  "known": [
+    {
+      "id": "KNOWN-001",
+      "what": "check_subagents.py reads OpenCode's SQLite store (opencode.db, tables session/message/part) and the assistant message fields 'finish' and 'error'. The schema is internal and may change between versions.",
+      "accepted_because": "It is the only place the finish reason is visible. Verified on 1.19.6 for 'error'; 'finish' must be confirmed on the first real run.",
+      "watch": "Run `python3 scripts/agents/check_subagents.py --selftest` after every OpenCode upgrade.",
+      "probes": []
+    },
+    {
+      "id": "KNOWN-002",
+      "what": "oc_live_test.py classifies an executed probe as denied when OpenCode prints 'prevents you from using this specific tool call'. Wording may change between versions.",
+      "accepted_because": "Verified on 1.19.6. An unknown output is reported as UNCLEAR, never as PASS.",
+      "watch": "UNCLEAR results fail the test.",
+      "probes": []
+    },
+    {
+      "id": "KNOWN-003",
+      "what": "The 3-active-agent cap is a prompt rule; OpenCode does not enforce concurrency.",
+      "accepted_because": "No runtime setting exists in the tested version.",
+      "watch": "E_CONCURRENCY checks the numbers in every generated prompt; check_subagents.py --last reports how many child sessions ran in parallel.",
+      "probes": []
+    },
+    {
+      "id": "KNOWN-004",
+      "what": "The read tool is allowed for every agent inside and outside the repo by OpenCode 1.19.6 even though the global rule is deny; only *.env files are denied.",
+      "accepted_because": "Reading is harmless here and observed runtime behaviour wins over our evaluator.",
+      "watch": "oc_live_test.py reports read probes as informational.",
+      "probes": []
+    },
+    {
+      "id": "KNOWN-005",
+      "what": "Commands typed with an absolute path (/home/.../scripts/agents/run_tests.sh) do not match the runner rules and are denied.",
+      "accepted_because": "Deny is the safe side; agents are told to use the relative form.",
+      "watch": "oc_live_test.py --real probes the absolute form and expects DENY.",
+      "probes": []
+    }
+  ]
+}
