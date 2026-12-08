@@ -36,6 +36,7 @@
         "edit": {
           "*": "deny",
           "docs/pnoa/sprint-current.md": "allow",
+          "docs/pnoa/sprints/**": "allow",
           "agents/policy/**": "deny",
           "opencode.jsonc": "deny",
           ".opencode/**": "deny",
@@ -44,7 +45,8 @@
           "docs/pnoa/SPEC.md": "deny",
           "docs/pnoa/agent-roster.md": "deny",
           "docs/pnoa/packs/**": "deny",
-          "/home/pepe_/data/cordoba_pnoa/**": "deny"
+          "/home/pepe_/data/cordoba_pnoa/**": "deny",
+          "docs/pnoa/views/**": "deny"
         },
         "bash": {
           "*": "deny",
@@ -63,6 +65,7 @@
           "python3 scripts/agents/check_subagents.py*": "allow",
           "git add *": "allow",
           "git commit *": "allow",
+          "python3 scripts/agents/build_views.py*": "allow",
           "git checkout*": "deny",
           "git switch*": "deny",
           "git stash*": "deny",
@@ -144,6 +147,7 @@
           "docs/pnoa/verify-checklist.md": "allow",
           "docs/pnoa/policy-proposals.md": "allow",
           "docs/pnoa/closure/**": "allow",
+          "docs/pnoa/spec-changelog.md": "allow",
           "agents/policy/**": "deny",
           "opencode.jsonc": "deny",
           ".opencode/**": "deny",
@@ -152,7 +156,8 @@
           "docs/pnoa/SPEC.md": "deny",
           "docs/pnoa/agent-roster.md": "deny",
           "docs/pnoa/packs/**": "deny",
-          "/home/pepe_/data/cordoba_pnoa/**": "deny"
+          "/home/pepe_/data/cordoba_pnoa/**": "deny",
+          "docs/pnoa/views/**": "deny"
         },
         "bash": {
           "*": "deny",
@@ -169,6 +174,7 @@
           "rg *": "allow",
           "python3 scripts/agents/check_policy.py*": "allow",
           "python3 scripts/agents/closure_audit.py*": "allow",
+          "python3 scripts/agents/build_views.py*": "allow",
           "git checkout*": "deny",
           "git switch*": "deny",
           "git stash*": "deny",
@@ -245,7 +251,8 @@
           "docs/pnoa/SPEC.md": "deny",
           "docs/pnoa/agent-roster.md": "deny",
           "docs/pnoa/packs/**": "deny",
-          "/home/pepe_/data/cordoba_pnoa/**": "deny"
+          "/home/pepe_/data/cordoba_pnoa/**": "deny",
+          "docs/pnoa/views/**": "deny"
         },
         "bash": {
           "*": "deny",
@@ -337,7 +344,8 @@
           "docs/pnoa/SPEC.md": "deny",
           "docs/pnoa/agent-roster.md": "deny",
           "docs/pnoa/packs/**": "deny",
-          "/home/pepe_/data/cordoba_pnoa/**": "deny"
+          "/home/pepe_/data/cordoba_pnoa/**": "deny",
+          "docs/pnoa/views/**": "deny"
         },
         "bash": {
           "*": "deny",
@@ -433,7 +441,8 @@
           "docs/pnoa/SPEC.md": "deny",
           "docs/pnoa/agent-roster.md": "deny",
           "docs/pnoa/packs/**": "deny",
-          "/home/pepe_/data/cordoba_pnoa/**": "deny"
+          "/home/pepe_/data/cordoba_pnoa/**": "deny",
+          "docs/pnoa/views/**": "deny"
         },
         "bash": {
           "*": "deny",
@@ -534,7 +543,8 @@
           "docs/pnoa/SPEC.md": "deny",
           "docs/pnoa/agent-roster.md": "deny",
           "docs/pnoa/packs/**": "deny",
-          "/home/pepe_/data/cordoba_pnoa/**": "deny"
+          "/home/pepe_/data/cordoba_pnoa/**": "deny",
+          "docs/pnoa/views/**": "deny"
         },
         "bash": {
           "*": "deny",
@@ -640,7 +650,8 @@
           "docs/pnoa/SPEC.md": "deny",
           "docs/pnoa/agent-roster.md": "deny",
           "docs/pnoa/packs/**": "deny",
-          "/home/pepe_/data/cordoba_pnoa/**": "deny"
+          "/home/pepe_/data/cordoba_pnoa/**": "deny",
+          "docs/pnoa/views/**": "deny"
         },
         "bash": {
           "*": "deny",
@@ -741,7 +752,8 @@
           "docs/pnoa/SPEC.md": "deny",
           "docs/pnoa/agent-roster.md": "deny",
           "docs/pnoa/packs/**": "deny",
-          "/home/pepe_/data/cordoba_pnoa/**": "deny"
+          "/home/pepe_/data/cordoba_pnoa/**": "deny",
+          "docs/pnoa/views/**": "deny"
         },
         "bash": {
           "*": "deny",
@@ -849,7 +861,8 @@
           "docs/pnoa/SPEC.md": "deny",
           "docs/pnoa/agent-roster.md": "deny",
           "docs/pnoa/packs/**": "deny",
-          "/home/pepe_/data/cordoba_pnoa/**": "deny"
+          "/home/pepe_/data/cordoba_pnoa/**": "deny",
+          "docs/pnoa/views/**": "deny"
         },
         "bash": {
           "*": "deny",
@@ -948,7 +961,8 @@
           "docs/pnoa/SPEC.md": "deny",
           "docs/pnoa/agent-roster.md": "deny",
           "docs/pnoa/packs/**": "deny",
-          "/home/pepe_/data/cordoba_pnoa/**": "deny"
+          "/home/pepe_/data/cordoba_pnoa/**": "deny",
+          "docs/pnoa/views/**": "deny"
         },
         "bash": {
           "*": "deny",
@@ -1047,7 +1061,8 @@
           "docs/pnoa/SPEC.md": "deny",
           "docs/pnoa/agent-roster.md": "deny",
           "docs/pnoa/packs/**": "deny",
-          "/home/pepe_/data/cordoba_pnoa/**": "deny"
+          "/home/pepe_/data/cordoba_pnoa/**": "deny",
+          "docs/pnoa/views/**": "deny"
         },
         "bash": {
           "*": "deny",
@@ -1139,7 +1154,8 @@
           "docs/pnoa/SPEC.md": "deny",
           "docs/pnoa/agent-roster.md": "deny",
           "docs/pnoa/packs/**": "deny",
-          "/home/pepe_/data/cordoba_pnoa/**": "deny"
+          "/home/pepe_/data/cordoba_pnoa/**": "deny",
+          "docs/pnoa/views/**": "deny"
         },
         "bash": {
           "*": "deny",
@@ -1236,7 +1252,8 @@
           "docs/pnoa/SPEC.md": "deny",
           "docs/pnoa/agent-roster.md": "deny",
           "docs/pnoa/packs/**": "deny",
-          "/home/pepe_/data/cordoba_pnoa/**": "deny"
+          "/home/pepe_/data/cordoba_pnoa/**": "deny",
+          "docs/pnoa/views/**": "deny"
         },
         "bash": {
           "*": "deny",
@@ -1331,7 +1348,8 @@
           "docs/pnoa/SPEC.md": "deny",
           "docs/pnoa/agent-roster.md": "deny",
           "docs/pnoa/packs/**": "deny",
-          "/home/pepe_/data/cordoba_pnoa/**": "deny"
+          "/home/pepe_/data/cordoba_pnoa/**": "deny",
+          "docs/pnoa/views/**": "deny"
         },
         "bash": {
           "*": "deny",
@@ -1426,7 +1444,8 @@
           "docs/pnoa/SPEC.md": "deny",
           "docs/pnoa/agent-roster.md": "deny",
           "docs/pnoa/packs/**": "deny",
-          "/home/pepe_/data/cordoba_pnoa/**": "deny"
+          "/home/pepe_/data/cordoba_pnoa/**": "deny",
+          "docs/pnoa/views/**": "deny"
         },
         "bash": {
           "*": "deny",
@@ -1519,7 +1538,8 @@
           "docs/pnoa/SPEC.md": "deny",
           "docs/pnoa/agent-roster.md": "deny",
           "docs/pnoa/packs/**": "deny",
-          "/home/pepe_/data/cordoba_pnoa/**": "deny"
+          "/home/pepe_/data/cordoba_pnoa/**": "deny",
+          "docs/pnoa/views/**": "deny"
         },
         "bash": {
           "*": "deny",
@@ -1615,7 +1635,8 @@
           "docs/pnoa/SPEC.md": "deny",
           "docs/pnoa/agent-roster.md": "deny",
           "docs/pnoa/packs/**": "deny",
-          "/home/pepe_/data/cordoba_pnoa/**": "deny"
+          "/home/pepe_/data/cordoba_pnoa/**": "deny",
+          "docs/pnoa/views/**": "deny"
         },
         "bash": {
           "*": "deny",

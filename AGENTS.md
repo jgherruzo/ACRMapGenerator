@@ -26,6 +26,9 @@ Implement `docs/pnoa/SPEC.md`: preprocess official PNOA LiDAR for a 5-10 km Cór
 - R8 Ponytail: before new code, check the standard library, laspy, rasterio, scipy and ACR itself. Less code, never weaker tests. Mark deliberate shortcuts with `# SHORTCUT(T-id): reason`.
 - R9 Every binding decision goes to the ledger with a source and a check. A decision that lives only in prose does not protect anything.
 - R10 Report format: files changed, commands run with exit codes, results, open questions. No narrative.
+- R11 Read path: the spec and the ledger stay whole; you read your pack and the views named in your file. Views are generated and not normative: if one disagrees with its source, the source wins and you say so; if one is missing or STALE, read the source section directly and say that you did.
+- R12 Append-only ledger: nobody edits a registered decision. A correction is a new entry that `supersedes` the old one.
+- R13 No history in live documents: no "rev N", "round N", "was..." or "amended in...". History goes to `docs/pnoa/spec-changelog.md` (spec-keeper).
 
 ## Language
 

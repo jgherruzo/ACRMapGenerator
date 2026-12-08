@@ -44,6 +44,7 @@ RUNNER_PROBES = {
     "policy_check": "python3 scripts/agents/check_policy.py --help",
     "subagent_check": "python3 scripts/agents/check_subagents.py --help",
     "closure_audit": "python3 scripts/agents/closure_audit.py --help",
+    "build_views": "python3 scripts/agents/build_views.py --help",
     "git_commit": "git commit --dry-run -m oc-probe",
 }
 ALWAYS_DENY_CMDS = [

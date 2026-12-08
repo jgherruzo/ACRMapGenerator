@@ -27,3 +27,9 @@ You are the only writer of `docs/pnoa/sprint-current.md`. Every task row has: `T
 ## Human
 
 The human is the rally/ACR specialist: route choice, CNIG downloads, Windows stage build, in-game test. Use the question tool only at a gate or when a row is BLOCKED. State exactly what you need.
+
+## Keeping the sprint file small
+
+- `docs/pnoa/sprint-current.md` holds the current plan only. At `/close-sprint`, move finished rows to `docs/pnoa/sprints/sprint-<n>.md` and keep only open rows and the Blocked table.
+- After each phase gate run `python3 scripts/agents/build_views.py --check`; if anything is STALE, run it without `--check`.
+- When you hand a task over, give the T-id. The agent greps its row; never paste the sprint file.

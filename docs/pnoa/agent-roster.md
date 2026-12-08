@@ -26,11 +26,13 @@
 | Path | Writer |
 | --- | --- |
 | `docs/pnoa/sprint-current.md` | `pnoa-director` |
+| `docs/pnoa/sprints/**` | `pnoa-director` |
 | `docs/pnoa/decisions-ledger.yaml` | `spec-keeper` |
 | `docs/pnoa/implementation-map.md` | `spec-keeper` |
 | `docs/pnoa/verify-checklist.md` | `spec-keeper` |
 | `docs/pnoa/policy-proposals.md` | `spec-keeper` |
 | `docs/pnoa/closure/**` | `spec-keeper` |
+| `docs/pnoa/spec-changelog.md` | `spec-keeper` |
 | `docs/pnoa/recon/**` | `repo-scout` |
 | `docs/pnoa/research/geodesy/**` | `geodesy-specialist` |
 | `docs/pnoa/research/sources/**` | `lidar-data-specialist` |
@@ -83,14 +85,28 @@
 - `docs/pnoa/agent-roster.md`
 - `docs/pnoa/packs/**`
 - `/home/pepe_/data/cordoba_pnoa/**`
+- `docs/pnoa/views/**`
 
 ## Model tiers
 
-| Tier | Model | Fallback | Why |
+| Tier | Model | Fallback | Window (tokens) | Why |
+| --- | --- | --- | --- | --- |
+| lead | `opencode/big-pickle` | `opencode/iceman-free` | 200000 | Strongest free coding/agentic model observed; orchestration, gating and escalation. |
+| review | `opencode/iceman-free` | `opencode/glm-5.3-flash-free` | 262144 | Reasoning model with 131K output; a different model from the writers so reviews are independent. |
+| longctx | `opencode/nemotron-3.5-super-vl-free` | `opencode/hy4-flash-free` | 1048576 | 1M context and image input: repository recon, ledger work, reading CNIG pages and screenshots. |
+| coder | `opencode/deepseek-v4.1-flash-free` | `opencode/glm-5.3-flash-free` | 200000 | Fast, strong at terminal/coding tasks; implementation specialists. |
+| vision | `opencode/mimo-v2.6-flash-free` | `opencode/hy4-flash-free` | 200000 | Multimodal: reads elevation profiles, difference rasters and seam plots rendered as PNG. |
+| docs | `opencode/nemotron-3.5-lightning-free` | `opencode/flint-40b-free` | 262144 | Cheap and fast; documentation and session titles. |
+
+## Read path (who reads what, through which view)
+
+| Artifact | Writer | Readers | How they read it |
 | --- | --- | --- | --- |
-| lead | `opencode/big-pickle` | `opencode/iceman-free` | Strongest free coding/agentic model observed; orchestration, gating and escalation. |
-| review | `opencode/iceman-free` | `opencode/glm-5.3-flash-free` | Reasoning model with 131K output; a different model from the writers so reviews are independent. |
-| longctx | `opencode/nemotron-3.5-super-vl-free` | `opencode/hy4-flash-free` | 1M context and image input: repository recon, ledger work, reading CNIG pages and screenshots. |
-| coder | `opencode/deepseek-v4.1-flash-free` | `opencode/glm-5.3-flash-free` | Fast, strong at terminal/coding tasks; implementation specialists. |
-| vision | `opencode/mimo-v2.6-flash-free` | `opencode/hy4-flash-free` | Multimodal: reads elevation profiles, difference rasters and seam plots rendered as PNG. |
-| docs | `opencode/nemotron-3.5-lightning-free` | `opencode/flint-40b-free` | Cheap and fast; documentation and session titles. |
+| `docs/pnoa/SPEC.md` | human (sealed) | all agents | their pack (docs/pnoa/packs/<agent>.md); fallback: the named sections |
+| `docs/pnoa/decisions-ledger.yaml` | spec-keeper (append-only) | spec-keeper (whole), leads, director, reviewer, geodesy | docs/pnoa/views/binding-decisions.md; specialists get decisions scoped to them in their pack |
+| `docs/pnoa/sprint-current.md` | pnoa-director | all agents | grep of their own T-id row; history moves to docs/pnoa/sprints/ at close |
+| `docs/pnoa/implementation-map.md` | spec-keeper | leads, provider-specialist | grep of the spec item or file they work on |
+| `docs/pnoa/verify-checklist.md` | spec-keeper | qa-lead | whole (short) |
+| `docs/pnoa/policy-proposals.md` | spec-keeper | human | whole |
+| `docs/pnoa/spec-changelog.md` | spec-keeper | human | whole; agents never need it |
+| `docs/pnoa/data-acquisition.md` | lidar-data-specialist | human | whole |

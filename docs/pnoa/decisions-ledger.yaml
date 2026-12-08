@@ -160,6 +160,89 @@
       "source": "recon-notes.md:50-57 (run_tests.sh subcommands, venv, flock, timeout), docs/pnoa/verify/baseline.md:11-15 (collect command, exit code 0, 338 tests collected), AGENTS.md rule 7, agent_policy.json lines 165-176 (runners).",
       "check": "E_RUNNER_BYPASS",
       "status": "active"
+    },
+    {
+      "id": "D-0018",
+      "date": "2026-12-08",
+      "sprint": 0,
+      "decision": "The sealed spec and the ledger stay whole; agents read generated views (packs, binding-decisions) that carry the sha256 of their sources. spec-keeper rebuilds them with build_views.py after every ledger append.",
+      "source": "Lesson 'keep the source of truth whole, give agents small generated views', points 1 and 8.",
+      "check": "W_VIEW_STALE, E_PACK",
+      "status": "active",
+      "migration": "m001-read-path"
+    },
+    {
+      "id": "D-0019",
+      "date": "2026-12-08",
+      "sprint": 0,
+      "decision": "A view is never normative: if it disagrees with its source the source wins and the agent says so; a missing or STALE view means reading the source section directly and saying so.",
+      "source": "Same lesson, point 2.",
+      "check": "W_VIEW_STALE",
+      "status": "active",
+      "migration": "m001-read-path"
+    },
+    {
+      "id": "D-0020",
+      "date": "2026-12-08",
+      "sprint": 0,
+      "decision": "Reading budgets are measured in estimated tokens against each model's window; mandatory reading over 40% raises an alert. KB is informational. Size never blocks a sprint.",
+      "source": "Same lesson, point 3.",
+      "check": "W_BUDGET",
+      "status": "active",
+      "migration": "m001-read-path",
+      "supersedes": [
+        "D-0010"
+      ]
+    },
+    {
+      "id": "D-0021",
+      "date": "2026-12-08",
+      "sprint": 0,
+      "decision": "The ledger is append-only: registered entries are never edited; corrections are new entries with `supersedes`, a missing check is added with `completes`. Agents read only binding entries.",
+      "source": "Same lesson, point 5.",
+      "check": "E_LEDGER_EDIT",
+      "status": "active",
+      "migration": "m001-read-path"
+    },
+    {
+      "id": "D-0022",
+      "date": "2026-12-08",
+      "sprint": 0,
+      "decision": "Live documents carry no revision history; spec-keeper writes history as one line per change in docs/pnoa/spec-changelog.md.",
+      "source": "Same lesson, point 4.",
+      "check": "W_HISTORY_TEXT",
+      "status": "active",
+      "migration": "m001-read-path"
+    },
+    {
+      "id": "D-0023",
+      "date": "2026-12-08",
+      "sprint": 0,
+      "decision": "Editorial shrinking of sealed or append-only files is not allowed until a verified reseal script exists (identical counts, verified diff, human approval).",
+      "source": "Same lesson, point 6. No such script yet: the hash and append-only checks block hand-trimming.",
+      "check": "E_SPEC_HASH, E_LEDGER_EDIT",
+      "status": "active",
+      "migration": "m001-read-path"
+    },
+    {
+      "id": "D-0024",
+      "date": "2026-12-08",
+      "sprint": 0,
+      "decision": "sprint-current.md holds the current plan only; finished rows move to docs/pnoa/sprints/ at sprint close (/close-sprint); lines stay under 1,500 characters.",
+      "source": "Same lesson, point 7.",
+      "check": "W_SPRINT_SIZE, W_LINE_LENGTH",
+      "status": "active",
+      "migration": "m001-read-path"
+    },
+    {
+      "id": "D-0025",
+      "date": "2026-12-08",
+      "sprint": 0,
+      "decision": "Every owned artifact declares its read path (writer, readers, view) in the policy before agents start writing it.",
+      "source": "Same lesson, design rule.",
+      "check": "W_NO_READ_PATH",
+      "status": "active",
+      "migration": "m001-read-path"
     }
   ]
 }

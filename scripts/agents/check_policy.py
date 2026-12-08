@@ -40,6 +40,16 @@ CODES = {
     "E_LEDGER": "ledger unparseable, or an active entry has no known check",
     "E_COMMANDS": "a slash command routes to an unknown agent",
     "E_RUNTIME_DRIFT": "OpenCode resolves different permission rules than the generated config",
+    "E_LEDGER_EDIT": "a registered ledger entry was edited or removed (corrections must be new entries)",
+    # Warnings: size and freshness are alerts, never blockers (lesson: never block a sprint on size)
+    "W_VIEW_STALE": "a generated view (pack or decisions view) no longer matches its sources",
+    "W_BUDGET": "an agent's mandatory reading exceeds the share of its model window set in the policy",
+    "W_LINE_LENGTH": "a line agents read is longer than the read tools handle",
+    "W_SPRINT_SIZE": "sprint-current.md holds more than the current plan should",
+    "W_HISTORY_TEXT": "a live document carries revision history",
+    "W_NO_READ_PATH": "an owned artifact has no declared read path",
+    "W_PENDING_CHECK": "a decision still has no check",
+    "W_PRIMARY": "a non-default agent is primary",
 }
 
 PROBE_EDITS = ["agents/policy/agent_policy.json", "opencode.jsonc", ".opencode/agents/x.md",
@@ -60,14 +70,17 @@ class Report:
         assert code in CODES, code
         self.errors.append((code, msg))
 
-    def warn(self, msg: str):
-        self.warnings.append(msg)
+    def warn(self, code: str, msg: str = ""):
+        if not msg:  # legacy call style warn(msg)
+            code, msg = "W_PENDING_CHECK", code
+        assert code in CODES, code
+        self.warnings.append(f"{code}: {msg}")
 
 
 # --------------------------------------------------------------------------- static checks
 
 def check_drift(policy, root, rep):
-    for rel, expected in al.generated_files(policy, root).items():
+    for rel, expected in al.config_files(policy, root).items():
         path = root / rel
         if not path.exists():
             rep.err("E_POLICY_DRIFT", f"{rel} missing (run gen_agents.py)")
@@ -78,6 +91,12 @@ def check_drift(policy, root, rep):
         for f in agents_dir.glob("*.md"):
             if f.stem not in policy["agents"]:
                 rep.err("E_POLICY_DRIFT", f"{f.relative_to(root).as_posix()} is not in the policy")
+    import build_views
+    for rel, why in build_views.stale_views(policy, root):
+        if why == "missing" and rel.startswith(al.PACKS_DIR.as_posix()):
+            rep.err("E_PACK", f"{rel} missing (run build_views.py)")
+        else:
+            rep.warn("W_VIEW_STALE", f"STALE {rel}: {why} (run build_views.py)")
 
 
 def iter_rule_lists(perm):
@@ -163,7 +182,7 @@ def check_task_graph(policy, rep):
         if n == default and a["mode"] != "primary":
             rep.err("E_DEFAULT_AGENT", f"default agent {n} is not primary")
         if n != default and a["mode"] == "primary":
-            rep.warn(f"{n} is primary; only the default agent is expected to be primary")
+            rep.warn("W_PRIMARY", f"{n} is primary; only the default agent is expected to be primary")
     for n, a in agents.items():
         if "developer-escalation" in a.get("task", []) and not n.endswith("-lead"):
             rep.err("E_TASK_GRAPH", f"{n} may call developer-escalation but is not a lead")
@@ -217,14 +236,85 @@ def check_concurrency(policy, root, rep):
             rep.err("E_CONCURRENCY", f"{name}.md does not state the concurrency limits")
 
 
-def check_packs(policy, root, rep):
-    budget = policy["reading_budget"]["pack_max_kb"] * 1024
-    for name in policy["agents"]:
-        path = root / al.PACKS_DIR / f"{name}.md"
-        if not path.exists():
-            rep.err("E_PACK", f"{path.relative_to(root).as_posix()} missing")
-        elif path.stat().st_size > budget:
-            rep.err("E_PACK", f"pack of {name} is {path.stat().st_size // 1024} KB > budget")
+def budget_table(policy, root):
+    rb = policy["reading_budget"]
+    rows = []
+    for name, a in policy["agents"].items():
+        tier = policy["models"]["tiers"][a["tier"]]
+        window = tier.get("context_tokens")
+        reading = al.mandatory_reading(policy, name, root)
+        tokens = sum(al.est_tokens(t, rb.get("chars_per_token", 4)) for _, t in reading)
+        kb = sum(len(t.encode("utf-8")) for _, t in reading) / 1024
+        share = tokens / window if window else None
+        rows.append((name, tier["model"], window, tokens, kb, share))
+    return rows
+
+
+def check_budgets(policy, root, rep):
+    rb = policy["reading_budget"]
+    limit = rb.get("max_window_fraction", 0.4)
+    for name, model, window, tokens, kb, share in budget_table(policy, root):
+        if share is not None and share > limit:
+            rep.warn("W_BUDGET", f"{name}: ~{tokens} tokens of mandatory reading = {share:.0%} of {model}'s "
+                                 f"{window}-token window (alert at {limit:.0%})")
+    max_chars = rb.get("line_max_chars", 1500)
+    read_files = {p for name in policy["agents"] for p, _ in al.mandatory_reading(policy, name, root)}
+    read_files.add("docs/pnoa/sprint-current.md")
+    for rel in sorted(read_files):
+        f = root / rel
+        if not f.exists():
+            continue
+        for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            if len(line) > max_chars:
+                rep.warn("W_LINE_LENGTH", f"{rel}:{i} has {len(line)} chars (> {max_chars}); read tools truncate it")
+    sprint = root / "docs/pnoa/sprint-current.md"
+    if sprint.exists():
+        t = al.est_tokens(sprint.read_text(encoding="utf-8"), rb.get("chars_per_token", 4))
+        if t > rb.get("sprint_current_max_tokens", 8000):
+            rep.warn("W_SPRINT_SIZE", f"sprint-current.md ~{t} tokens: archive finished rows to docs/pnoa/sprints/")
+
+
+HISTORY_RE = re.compile(r"\b(rev(ision)?\s*\d+|round\s*\d+|amended (in|on)|previously|was changed|no longer)\b", re.I)
+
+
+def check_history_text(policy, root, rep):
+    p = al.expanded_policy(policy)
+    for rel in p.get("history_free", []):
+        f = root / rel
+        if not f.exists():
+            continue
+        for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            if HISTORY_RE.search(line):
+                rep.warn("W_HISTORY_TEXT", f"{rel}:{i}: move history to docs/pnoa/spec-changelog.md")
+
+
+def check_read_paths(policy, rep):
+    p = al.expanded_policy(policy)
+    declared = {a["path"] for a in p.get("artifacts", [])}
+    for name, a in p["agents"].items():
+        for pat in a.get("owns", []):
+            if pat.startswith("docs/pnoa/") and "*" not in pat and pat not in declared:
+                rep.warn("W_NO_READ_PATH", f"{pat} (writer {name}) has no read path in the policy's artifacts")
+
+
+def check_ledger_append_only(root, rep):
+    rel = al.LEDGER_PATH.as_posix()
+    r = subprocess.run(["git", "show", f"HEAD:{rel}"], cwd=root, capture_output=True, text=True)
+    if r.returncode != 0:
+        return  # not committed yet: nothing registered to protect
+    try:
+        old = {d["id"]: d for d in json.loads(r.stdout)["decisions"]}
+    except Exception:  # noqa: BLE001
+        return
+    try:
+        new = {d["id"]: d for d in json.loads((root / al.LEDGER_PATH).read_text(encoding="utf-8"))["decisions"]}
+    except Exception:  # noqa: BLE001
+        return  # E_LEDGER reports the parse error
+    for did, entry in old.items():
+        if did not in new:
+            rep.err("E_LEDGER_EDIT", f"{did} was removed; supersede it with a new entry instead")
+        elif new[did] != entry:
+            rep.err("E_LEDGER_EDIT", f"{did} was edited; corrections are new entries with `supersedes`")
 
 
 def load_ledger(root):
@@ -251,13 +341,17 @@ def check_spec_and_ledger(root, rep):
         if d.get("id") in ids:
             rep.err("E_LEDGER", f"duplicate id {d['id']}")
         ids.add(d.get("id"))
-        if d.get("status") == "active":
-            for part in re.split(r",\s*", d.get("check", "")):
+        for ref in (d.get("supersedes") or []) + ([d["completes"]] if d.get("completes") else []):
+            if ref not in ids:
+                rep.err("E_LEDGER", f"{d['id']} refers to {ref}, which is not an earlier entry")
+    for did, e in al.effective_ledger(ledger).items():
+        if e["status"] == "active":
+            for part in re.split(r",\s*", e["check"] or ""):
                 ok = part in CODES or part.startswith("closure_audit:") or "::" in part
                 if not ok:
-                    rep.err("E_LEDGER", f"{d['id']}: active check '{part}' is not a known check")
-        elif d.get("status") == "pending_check":
-            rep.warn(f"{d['id']} has no check yet (pending: {d.get('pending_task', '?')})")
+                    rep.err("E_LEDGER", f"{did}: active check '{part}' is not a known check")
+        elif e["status"] == "pending_check":
+            rep.warn("W_PENDING_CHECK", f"{did} has no check yet (pending: {e['entry'].get('pending_task', '?')})")
 
 
 def check_commands(policy, root, rep):
@@ -341,8 +435,11 @@ def run_checks(root: Path, runtime: bool = False) -> Report:
     check_builtins(policy, cfg, rep)
     check_runner_bypass(policy, cfg, rep)
     check_concurrency(policy, root, rep)
-    check_packs(policy, root, rep)
+    check_budgets(policy, root, rep)
+    check_history_text(policy, root, rep)
+    check_read_paths(policy, rep)
     check_spec_and_ledger(root, rep)
+    check_ledger_append_only(root, rep)
     check_commands(policy, root, rep)
     if runtime:
         runtime_checks(policy, cfg, root, rep)
@@ -354,8 +451,15 @@ def main(argv=None) -> int:
     ap.add_argument("--root", type=Path, default=al.ROOT)
     ap.add_argument("--runtime", action="store_true", help="also query the installed OpenCode")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--budgets", action="store_true", help="print each agent's estimated mandatory reading")
     args = ap.parse_args(argv)
     rep = run_checks(args.root.resolve(), args.runtime)
+    if args.budgets:
+        policy = al.load_policy(args.root.resolve())
+        print("agent | model | window | est. tokens | KB (info) | share")
+        for name, model, window, tokens, kb, share in budget_table(policy, args.root.resolve()):
+            print(f"{name} | {model} | {window} | {tokens} | {kb:.1f} | {share:.1%}" if share is not None
+                  else f"{name} | {model} | ? | {tokens} | {kb:.1f} | ?")
     if args.json:
         print(json.dumps({"errors": rep.errors, "warnings": rep.warnings}, indent=2))
     else:

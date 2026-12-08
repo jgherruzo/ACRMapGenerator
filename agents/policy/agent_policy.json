@@ -34,32 +34,44 @@
       "lead": {
         "model": "opencode/big-pickle",
         "fallback": "opencode/iceman-free",
-        "why": "Strongest free coding/agentic model observed; orchestration, gating and escalation."
+        "why": "Strongest free coding/agentic model observed; orchestration, gating and escalation.",
+        "context_tokens": 200000,
+        "output_tokens": 32000
       },
       "review": {
         "model": "opencode/iceman-free",
         "fallback": "opencode/glm-5.3-flash-free",
-        "why": "Reasoning model with 131K output; a different model from the writers so reviews are independent."
+        "why": "Reasoning model with 131K output; a different model from the writers so reviews are independent.",
+        "context_tokens": 262144,
+        "output_tokens": 131072
       },
       "longctx": {
         "model": "opencode/nemotron-3.5-super-vl-free",
         "fallback": "opencode/hy4-flash-free",
-        "why": "1M context and image input: repository recon, ledger work, reading CNIG pages and screenshots."
+        "why": "1M context and image input: repository recon, ledger work, reading CNIG pages and screenshots.",
+        "context_tokens": 1048576,
+        "output_tokens": 131072
       },
       "coder": {
         "model": "opencode/deepseek-v4.1-flash-free",
         "fallback": "opencode/glm-5.3-flash-free",
-        "why": "Fast, strong at terminal/coding tasks; implementation specialists."
+        "why": "Fast, strong at terminal/coding tasks; implementation specialists.",
+        "context_tokens": 200000,
+        "output_tokens": 32000
       },
       "vision": {
         "model": "opencode/mimo-v2.6-flash-free",
         "fallback": "opencode/hy4-flash-free",
-        "why": "Multimodal: reads elevation profiles, difference rasters and seam plots rendered as PNG."
+        "why": "Multimodal: reads elevation profiles, difference rasters and seam plots rendered as PNG.",
+        "context_tokens": 200000,
+        "output_tokens": 32000
       },
       "docs": {
         "model": "opencode/nemotron-3.5-lightning-free",
         "fallback": "opencode/flint-40b-free",
-        "why": "Cheap and fast; documentation and session titles."
+        "why": "Cheap and fast; documentation and session titles.",
+        "context_tokens": 262144,
+        "output_tokens": 262144
       }
     }
   },
@@ -71,7 +83,12 @@
   },
   "reading_budget": {
     "pack_max_kb": 24,
-    "rule": "Read your pack, your own task row (grep its T-id in docs/pnoa/sprint-current.md) and the files you will change. Never read whole tracking files, the whole SPEC or the whole repo."
+    "rule": "Read your pack, the views named in your file, your own task row (grep its T-id in docs/pnoa/sprint-current.md) and the files you will change. Never read whole tracking files, the whole spec, the whole ledger or the whole repo.",
+    "max_window_fraction": 0.4,
+    "chars_per_token": 4,
+    "line_max_chars": 1500,
+    "sprint_current_max_tokens": 8000,
+    "note": "Budgets are estimated tokens against the model window and only raise alerts; pack_max_kb is informational."
   },
   "failure_handling": {
     "detect": "After every Task returns, run `python3 scripts/agents/check_subagents.py --last`. finish=length, an error or an empty result is a failure even if the text looks fine.",
@@ -151,7 +168,8 @@
       "${DOCS}/SPEC.md",
       "${DOCS}/agent-roster.md",
       "${DOCS}/packs/**",
-      "${DATA_ROOT}/**"
+      "${DATA_ROOT}/**",
+      "${DOCS}/views/**"
     ],
     "tools_allow": [
       "glob",
@@ -198,6 +216,9 @@
     "git_commit": [
       "git add *",
       "git commit *"
+    ],
+    "build_views": [
+      "python3 scripts/agents/build_views.py*"
     ]
   },
   "agents": {
@@ -208,12 +229,14 @@
       "tier": "lead",
       "description": "Runs the PNOA pilot: phase gates, sprint plan, dispatch to leads, commits. Default agent.",
       "owns": [
-        "${DOCS}/sprint-current.md"
+        "${DOCS}/sprint-current.md",
+        "${DOCS}/sprints/**"
       ],
       "runners": [
         "policy_check",
         "subagent_check",
-        "git_commit"
+        "git_commit",
+        "build_views"
       ],
       "task": [
         "spec-keeper",
@@ -234,6 +257,9 @@
         "19",
         "20",
         "21"
+      ],
+      "views": [
+        "binding-decisions"
       ]
     },
     "spec-keeper": {
@@ -247,11 +273,13 @@
         "${DOCS}/implementation-map.md",
         "${DOCS}/verify-checklist.md",
         "${DOCS}/policy-proposals.md",
-        "${DOCS}/closure/**"
+        "${DOCS}/closure/**",
+        "${DOCS}/spec-changelog.md"
       ],
       "runners": [
         "policy_check",
-        "closure_audit"
+        "closure_audit",
+        "build_views"
       ],
       "pack": [
         "1",
@@ -260,6 +288,9 @@
         "14",
         "20",
         "21"
+      ],
+      "views": [
+        "binding-decisions"
       ]
     },
     "repo-scout": {
@@ -308,6 +339,9 @@
         "5.2",
         "12",
         "15"
+      ],
+      "views": [
+        "binding-decisions"
       ]
     },
     "lidar-data-specialist": {
@@ -381,6 +415,9 @@
         "11",
         "16",
         "17"
+      ],
+      "views": [
+        "binding-decisions"
       ]
     },
     "integration-lead": {
@@ -413,6 +450,9 @@
         "13.4",
         "14",
         "18"
+      ],
+      "views": [
+        "binding-decisions"
       ]
     },
     "qa-lead": {
@@ -446,6 +486,9 @@
         "13",
         "14",
         "15"
+      ],
+      "views": [
+        "binding-decisions"
       ]
     },
     "laz-specialist": {
@@ -601,6 +644,9 @@
         "16",
         "17",
         "20"
+      ],
+      "views": [
+        "binding-decisions"
       ]
     },
     "documentation-writer": {
@@ -670,5 +716,80 @@
         "20"
       ]
     }
-  }
+  },
+  "history_free": [
+    "${DOCS}/implementation-map.md",
+    "${DOCS}/verify-checklist.md"
+  ],
+  "artifacts": [
+    {
+      "path": "${DOCS}/SPEC.md",
+      "writer": "human (sealed)",
+      "readers": [
+        "all agents"
+      ],
+      "via": "their pack (docs/pnoa/packs/<agent>.md); fallback: the named sections"
+    },
+    {
+      "path": "${DOCS}/decisions-ledger.yaml",
+      "writer": "spec-keeper (append-only)",
+      "readers": [
+        "spec-keeper (whole)",
+        "leads, director, reviewer, geodesy"
+      ],
+      "via": "docs/pnoa/views/binding-decisions.md; specialists get decisions scoped to them in their pack"
+    },
+    {
+      "path": "${DOCS}/sprint-current.md",
+      "writer": "pnoa-director",
+      "readers": [
+        "all agents"
+      ],
+      "via": "grep of their own T-id row; history moves to docs/pnoa/sprints/ at close"
+    },
+    {
+      "path": "${DOCS}/implementation-map.md",
+      "writer": "spec-keeper",
+      "readers": [
+        "leads",
+        "provider-specialist"
+      ],
+      "via": "grep of the spec item or file they work on"
+    },
+    {
+      "path": "${DOCS}/verify-checklist.md",
+      "writer": "spec-keeper",
+      "readers": [
+        "qa-lead"
+      ],
+      "via": "whole (short)"
+    },
+    {
+      "path": "${DOCS}/policy-proposals.md",
+      "writer": "spec-keeper",
+      "readers": [
+        "human"
+      ],
+      "via": "whole"
+    },
+    {
+      "path": "${DOCS}/spec-changelog.md",
+      "writer": "spec-keeper",
+      "readers": [
+        "human"
+      ],
+      "via": "whole; agents never need it"
+    },
+    {
+      "path": "${DOCS}/data-acquisition.md",
+      "writer": "lidar-data-specialist",
+      "readers": [
+        "human"
+      ],
+      "via": "whole"
+    }
+  ],
+  "migrations": [
+    "m001-read-path"
+  ]
 }

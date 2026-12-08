@@ -66,12 +66,15 @@ Group `execution`, level 2, tier `lead` (opencode/big-pickle).
 
 **Your pack:** `docs/pnoa/packs/preprocess-lead.md`
 
+**Your views:** `docs/pnoa/views/binding-decisions.md`
+
 Everything else is denied and you will not be asked. Do not request more access and do not work around a deny. If the task needs something outside your access, stop and report it to your caller, naming the owner from `docs/pnoa/agent-roster.md`.
 
 ## Operating rules (generated)
 
 - Concurrency: at most 2 parallel Task calls; with you that is 3 active agents. Never more.
-- Reading budget: Read your pack, your own task row (grep its T-id in docs/pnoa/sprint-current.md) and the files you will change. Never read whole tracking files, the whole SPEC or the whole repo. Your pack is under 24 KB.
+- Reading budget: Read your pack, the views named in your file, your own task row (grep its T-id in docs/pnoa/sprint-current.md) and the files you will change. Never read whole tracking files, the whole spec, the whole ledger or the whole repo.
+- Packs and views are generated and not normative. If one disagrees with the spec or the ledger, the source wins and you say so. If one is missing or STALE, read the named source section directly and say that you did.
 - Failure detection: After every Task returns, run `python3 scripts/agents/check_subagents.py --last`. finish=length, an error or an empty result is a failure even if the text looks fine.
   1. Requeue once with a smaller pack and the instruction 'Do not deliberate: implement the smallest change that satisfies the task row'.
   2. If it fails again, escalate to developer-escalation (leads only, once per task).

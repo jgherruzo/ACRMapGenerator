@@ -35,6 +35,13 @@
       "accepted_because": "Deny is the safe side; agents are told to use the relative form.",
       "watch": "oc_live_test.py --real probes the absolute form and expects DENY.",
       "probes": []
+    },
+    {
+      "id": "KNOWN-006",
+      "what": "Token budgets are estimates (characters / 4), not the models' real tokenizers.",
+      "accepted_because": "They only raise alerts; the share of the window is what matters, not the exact count.",
+      "watch": "If a model fails with context errors below the alert level, lower chars_per_token in the policy.",
+      "probes": []
     }
   ]
 }

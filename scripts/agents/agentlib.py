@@ -61,6 +61,8 @@ def expanded_policy(policy: dict) -> dict:
     out = dict(policy)
     out["common_permissions"] = expand(policy["common_permissions"], variables)
     out["agents"] = {n: expand(a, variables) for n, a in policy["agents"].items()}
+    out["artifacts"] = expand(policy.get("artifacts", []), variables)
+    out["history_free"] = expand(policy.get("history_free", []), variables)
     return out
 
 
@@ -190,6 +192,8 @@ def render_access(policy: dict, name: str) -> str:
     if a.get("tier_cap"):
         out.append(f"**Tier cap:** {a['tier_cap']}\n\n")
     out.append(f"**Your pack:** `{PACKS_DIR.as_posix()}/{name}.md`\n\n")
+    if a.get("views"):
+        out.append("**Your views:** " + ", ".join(f"`{VIEWS_DIR.as_posix()}/{v}.md`" for v in a["views"]) + "\n\n")
     out.append("Everything else is denied and you will not be asked. Do not request more access and do not "
                "work around a deny. If the task needs something outside your access, stop and report it to "
                "your caller, naming the owner from `docs/pnoa/agent-roster.md`.\n")
@@ -207,7 +211,10 @@ def render_rules(policy: dict, name: str) -> str:
     elif a.get("task"):
         out.append(f"- Concurrency: at most {c['lead_parallel_tasks']} parallel Task calls; with you that is "
                    f"{c['max_active_agents']} active agents. Never more.\n")
-    out.append(f"- Reading budget: {rb['rule']} Your pack is under {rb['pack_max_kb']} KB.\n")
+    out.append(f"- Reading budget: {rb['rule']}\n")
+    out.append("- Packs and views are generated and not normative. If one disagrees with the spec or the ledger, "
+               "the source wins and you say so. If one is missing or STALE, read the named source section "
+               "directly and say that you did.\n")
     if a.get("task"):
         fh = policy["failure_handling"]
         out.append(f"- Failure detection: {fh['detect']}\n")
@@ -250,9 +257,14 @@ def render_roster(policy: dict) -> str:
     lines.append("\n## Human-only files\n\n")
     for pat in p["common_permissions"]["edit_always_deny"]:
         lines.append(f"- `{pat}`\n")
-    lines.append("\n## Model tiers\n\n| Tier | Model | Fallback | Why |\n| --- | --- | --- | --- |\n")
+    lines.append("\n## Model tiers\n\n| Tier | Model | Fallback | Window (tokens) | Why |\n| --- | --- | --- | --- | --- |\n")
     for t, m in policy["models"]["tiers"].items():
-        lines.append(f"| {t} | `{m['model']}` | `{m['fallback']}` | {m['why']} |\n")
+        lines.append(f"| {t} | `{m['model']}` | `{m['fallback']}` | {m.get('context_tokens', '?')} | {m['why']} |\n")
+    if p.get("artifacts"):
+        lines.append("\n## Read path (who reads what, through which view)\n\n"
+                     "| Artifact | Writer | Readers | How they read it |\n| --- | --- | --- | --- |\n")
+        for art in p["artifacts"]:
+            lines.append(f"| `{art['path']}` | {art['writer']} | {', '.join(art['readers'])} | {art['via']} |\n")
     return "".join(lines)
 
 
@@ -275,28 +287,159 @@ def spec_sections(spec_text: str) -> dict:
     return out
 
 
-def render_pack(policy: dict, name: str, spec_text: str) -> str:
+# --------------------------------------------------------------------------- ledger
+
+def load_ledger(root: Path = ROOT) -> dict:
+    return json.loads((root / LEDGER_PATH).read_text(encoding="utf-8"))
+
+
+def effective_ledger(ledger: dict) -> dict:
+    """Derive each decision's current state without editing it (append-only ledger).
+
+    A later entry may carry `supersedes: [ids]` (it replaces them) or
+    `completes: id` plus a `check` (it gives a pending decision its check).
+    Returns id -> {"entry", "status", "check", "superseded_by", "completed_by"}.
+    """
+    out = {}
+    for d in ledger["decisions"]:
+        out[d["id"]] = {"entry": d, "status": d.get("status", "active"), "check": d.get("check", ""),
+                        "superseded_by": None, "completed_by": None}
+    for d in ledger["decisions"]:
+        for old in d.get("supersedes", []) or []:
+            if old in out:
+                out[old]["status"] = "superseded"
+                out[old]["superseded_by"] = d["id"]
+        done = d.get("completes")
+        if done in out and out[done]["status"] == "pending_check":
+            out[done]["status"] = "active"
+            out[done]["check"] = d.get("check", "")
+            out[done]["completed_by"] = d["id"]
+    return out
+
+
+def binding(ledger: dict) -> list:
+    """Decisions that bind today: not superseded, and not mere completions."""
+    eff = effective_ledger(ledger)
+    return [e for e in eff.values()
+            if e["status"] in ("active", "pending_check") and not e["entry"].get("completes")]
+
+
+# --------------------------------------------------------------------------- views (packs and decision views)
+
+VIEWS_DIR = Path("docs/pnoa/views")
+BINDING_VIEW = VIEWS_DIR / "binding-decisions.md"
+
+
+def view_header(title: str, sources: dict, fallback: str) -> str:
+    """Every view names its sources with sha256 and says it is not normative (lesson P-views)."""
+    lines = [f"<!-- {GENERATED_BANNER} -->\n",
+             f"<!-- view-sources: {json.dumps(sources, sort_keys=True)} -->\n",
+             f"# {title}\n\n",
+             "> Generated view, not normative. If it disagrees with its source, the source wins: "
+             "say so in your report. If this view is missing or reported STALE, "
+             f"{fallback} and say that you did.\n\n"]
+    return "".join(lines)
+
+
+def view_sources(text: str) -> dict:
+    m = re.search(r"<!-- view-sources: (\{.*?\}) -->", text)
+    return json.loads(m.group(1)) if m else {}
+
+
+def _decision_line(e: dict) -> str:
+    d = e["entry"]
+    status = e["status"]
+    check = e["check"] or "-"
+    return f"| {d['id']} | {d['decision']} | {check} | {status} | {d.get('source', '')} |\n"
+
+
+def render_binding_view(root: Path, ledger: dict) -> str:
+    src = {LEDGER_PATH.as_posix(): sha256_file(root / LEDGER_PATH)}
+    out = [view_header("Binding decisions", src,
+                       f"read `{LEDGER_PATH.as_posix()}` and ignore superseded entries"),
+           "| Id | Decision | Check | Status | Source |\n| --- | --- | --- | --- | --- |\n"]
+    out += [_decision_line(e) for e in binding(ledger)]
+    return "".join(out)
+
+
+def spec_sections(spec_text: str) -> dict:
+    """Map section number ('9', '9.4', '4.2') to its text, children included."""
+    lines = spec_text.splitlines(keepends=True)
+    heads = []
+    for i, ln in enumerate(lines):
+        m = re.match(r"^(#{2,3}) (\d+(?:\.\d+)?)[ .]", ln)
+        if m:
+            heads.append((i, len(m.group(1)), m.group(2)))
+    out = {}
+    for idx, (i, level, num) in enumerate(heads):
+        end = len(lines)
+        for j, lvl2, _ in heads[idx + 1:]:
+            if lvl2 <= level:
+                end = j
+                break
+        out[num] = "".join(lines[i:end])
+    return out
+
+
+def render_pack(policy: dict, name: str, root: Path, spec_text: str, ledger: dict) -> str:
     sections = spec_sections(spec_text)
     a = policy["agents"][name]
-    parts = [f"<!-- {GENERATED_BANNER} -->\n",
-             f"# Pack for `{name}`\n\nExtracts of docs/pnoa/SPEC.md relevant to your role. "
-             "Read this instead of the whole spec.\n\n"]
+    src = {SPEC_PATH.as_posix(): sha256_file(root / SPEC_PATH),
+           LEDGER_PATH.as_posix(): sha256_file(root / LEDGER_PATH)}
+    nums = ", ".join(a.get("pack", []))
+    parts = [view_header(f"Pack for `{name}`", src, f"read sections {nums} of `{SPEC_PATH.as_posix()}` directly")]
     for num in a.get("pack", []):
         if num not in sections:
             raise KeyError(f"pack of {name}: spec section {num} not found")
         parts.append(sections[num].rstrip() + "\n\n")
+    scoped = [e for e in binding(ledger) if name in (e["entry"].get("scope") or [])]
+    if scoped:
+        parts.append("## Binding decisions for your role\n\n| Id | Decision | Check | Status | Source |\n"
+                     "| --- | --- | --- | --- | --- |\n")
+        parts += [_decision_line(e) for e in scoped]
     return "".join(parts)
 
 
-def generated_files(policy: dict, root: Path = ROOT) -> dict:
-    """Relative path -> expected content for every generated file."""
+def view_files(policy: dict, root: Path = ROOT) -> dict:
+    """Views built from sources agents keep changing (spec, ledger). build_views.py writes them."""
+    spec_text = (root / SPEC_PATH).read_text(encoding="utf-8")
+    ledger = load_ledger(root)
+    files = {BINDING_VIEW.as_posix(): render_binding_view(root, ledger)}
+    for name in policy["agents"]:
+        files[(PACKS_DIR / f"{name}.md").as_posix()] = render_pack(policy, name, root, spec_text, ledger)
+    return files
+
+
+def config_files(policy: dict, root: Path = ROOT) -> dict:
+    """Files that only change when the human changes the policy. gen_agents.py writes them."""
     files = {CONFIG_PATH.as_posix(): render_config(policy),
              ROSTER_PATH.as_posix(): render_roster(policy)}
-    spec_text = (root / SPEC_PATH).read_text(encoding="utf-8")
     for name in policy["agents"]:
         files[(AGENTS_DIR / f"{name}.md").as_posix()] = render_agent_md(policy, name, root)
-        files[(PACKS_DIR / f"{name}.md").as_posix()] = render_pack(policy, name, spec_text)
     return files
+
+
+def generated_files(policy: dict, root: Path = ROOT) -> dict:
+    return {**config_files(policy, root), **view_files(policy, root)}
+
+
+# --------------------------------------------------------------------------- reading budget (tokens)
+
+def est_tokens(text: str, chars_per_token: float = 4.0) -> int:
+    """Estimate only (KNOWN-006): real tokenizers differ by model and language."""
+    return int(len(text) / chars_per_token) + 1
+
+
+def mandatory_reading(policy: dict, name: str, root: Path = ROOT) -> list:
+    """(path, text) of everything an agent must read before working."""
+    a = policy["agents"][name]
+    paths = [Path("AGENTS.md"), AGENTS_DIR / f"{name}.md", PACKS_DIR / f"{name}.md"]
+    paths += [VIEWS_DIR / f"{v}.md" for v in a.get("views", [])]
+    out = []
+    for p in paths:
+        f = root / p
+        out.append((p.as_posix(), f.read_text(encoding="utf-8") if f.exists() else ""))
+    return out
 
 
 # --------------------------------------------------------------------------- static evaluation

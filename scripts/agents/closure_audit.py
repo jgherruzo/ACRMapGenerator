@@ -10,7 +10,10 @@ FAILS when:
   - the closure report cites a D-id that is not in the ledger
   - a commit listed in sprint-current.md as delivered is not on the sprint branch
   - a sprint row is still todo/doing/review/blocked
+  - the closure report relies on a superseded decision
+  - a generated view (pack, binding decisions) is stale
 WARNS on pending checks not relied upon. Reports only; never fixes anything.
+After PASS the director archives the finished rows to docs/pnoa/sprints/.
 """
 from __future__ import annotations
 
@@ -44,16 +47,23 @@ def main(argv=None) -> int:
     fails += [f"{c}: {m}" for c, m in rep.errors]
 
     ledger = check_policy.load_ledger(root)
-    by_id = {d["id"]: d for d in ledger["decisions"]}
+    eff = al.effective_ledger(ledger)
     report_text = (root / args.report).read_text(encoding="utf-8") if args.report else ""
     cited = set(re.findall(r"\bD-\d{4}\b", report_text))
-    for did in sorted(cited - set(by_id)):
+    for did in sorted(cited - set(eff)):
         fails.append(f"closure report cites {did}, which is not in the ledger")
-    for did, d in by_id.items():
-        if d["status"] == "pending_check":
+    for did in sorted(cited):
+        if did in eff and eff[did]["status"] == "superseded":
+            fails.append(f"closure report relies on {did}, superseded by {eff[did]['superseded_by']}")
+    for did, e in eff.items():
+        if e["status"] == "pending_check":
             (fails if did in cited else warns).append(
-                f"{did} still has no check (pending: {d.get('pending_task', '?')})"
+                f"{did} still has no check (pending: {e['entry'].get('pending_task', '?')})"
                 + (" and the closure report relies on it" if did in cited else ""))
+
+    import build_views
+    for rel, why in build_views.stale_views(al.load_policy(root), root):
+        fails.append(f"view {rel} is STALE ({why}): run build_views.py before closing")
 
     sprint_text = (root / SPRINT).read_text(encoding="utf-8") if (root / SPRINT).exists() else ""
     rows = [ln for ln in sprint_text.splitlines() if re.match(r"^\|\s*T-\d", ln)]

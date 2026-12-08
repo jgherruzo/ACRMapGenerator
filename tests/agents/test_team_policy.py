@@ -43,6 +43,10 @@ def codes(root):
     return {c for c, _ in check_policy.run_checks(root).errors}
 
 
+def warns(root):
+    return {w.split(":", 1)[0] for w in check_policy.run_checks(root).warnings}
+
+
 def mutate_policy(root, fn, regenerate=True):
     path = root / al.POLICY_PATH
     policy = json.loads(path.read_text())
@@ -169,9 +173,120 @@ def test_concurrency_missing_from_prompt(team):
     assert "E_CONCURRENCY" in codes(team)
 
 
-def test_pack_over_budget(team):
-    mutate_policy(team, lambda p: p["reading_budget"].update(pack_max_kb=1))
+def test_budget_is_an_alert_never_an_error(team):
+    mutate_policy(team, lambda p: p["reading_budget"].update(max_window_fraction=0.001))
+    assert "W_BUDGET" in warns(team)
+    assert codes(team) == set()  # size never blocks (lesson: never block a sprint on size)
+
+
+def test_missing_pack_is_an_error(team):
+    (team / "docs/pnoa/packs/laz-specialist.md").unlink()
     assert "E_PACK" in codes(team)
+
+
+def append_decision(root, **extra):
+    path = root / al.LEDGER_PATH
+    ledger = json.loads(path.read_text())
+    nxt = max(int(d["id"][2:]) for d in ledger["decisions"]) + 1
+    entry = {"id": f"D-{nxt:04d}", "decision": "x", "source": "test", "check": "E_ASK", "status": "active", **extra}
+    ledger["decisions"].append(entry)
+    path.write_text(json.dumps(ledger, indent=2))
+    return entry["id"]
+
+
+def test_view_stale_after_ledger_append(team):
+    append_decision(team)
+    assert "W_VIEW_STALE" in warns(team)
+    import build_views
+    assert build_views.main(["--root", str(team)]) == 0
+    assert "W_VIEW_STALE" not in warns(team)
+
+
+def test_views_carry_sources_and_fallback(team):
+    text = (team / "docs/pnoa/packs/raster-specialist.md").read_text()
+    src = al.view_sources(text)
+    assert src["docs/pnoa/SPEC.md"] == al.sha256_file(team / "docs/pnoa/SPEC.md")
+    assert "not normative" in text and "directly" in text
+
+
+def test_superseded_decision_leaves_binding_view(team):
+    import build_views
+    new = append_decision(team, supersedes=["D-0001"])
+    build_views.main(["--root", str(team)])
+    view = (team / "docs/pnoa/views/binding-decisions.md").read_text()
+    assert "| D-0001 |" not in view and f"| {new} |" in view
+
+
+def test_completes_gives_pending_decision_its_check(team):
+    append_decision(team, completes="D-0012", check="tests/pnoa/test_validate.py::test_raw")
+    eff = al.effective_ledger(json.loads((team / al.LEDGER_PATH).read_text()))
+    assert eff["D-0012"]["status"] == "active"
+    assert not any("D-0012" in w for w in check_policy.run_checks(team).warnings)
+
+
+def test_scoped_decision_reaches_the_agents_pack(team):
+    import build_views
+    did = append_decision(team, scope=["raster-specialist"], decision="DTM at 1.0 m for tile X")
+    build_views.main(["--root", str(team)])
+    assert did in (team / "docs/pnoa/packs/raster-specialist.md").read_text()
+    assert did not in (team / "docs/pnoa/packs/laz-specialist.md").read_text()
+
+
+def test_ledger_entry_edit_detected(team):
+    git(team, "init", "-q", "-b", "main")
+    git(team, "add", "-A")
+    git(team, "commit", "-q", "-m", "base")
+    path = team / al.LEDGER_PATH
+    ledger = json.loads(path.read_text())
+    ledger["decisions"][0]["decision"] = "rewritten"
+    path.write_text(json.dumps(ledger, indent=2))
+    assert "E_LEDGER_EDIT" in codes(team)
+
+
+def test_ledger_append_is_fine(team):
+    git(team, "init", "-q", "-b", "main")
+    git(team, "add", "-A")
+    git(team, "commit", "-q", "-m", "base")
+    append_decision(team)
+    assert "E_LEDGER_EDIT" not in codes(team)
+
+
+def test_history_text_in_live_doc(team):
+    f = team / "docs/pnoa/verify-checklist.md"
+    f.write_text(f.read_text() + "\n- [ ] V-99 threshold amended in round 3\n")
+    assert "W_HISTORY_TEXT" in warns(team)
+
+
+def test_long_line_flagged(team):
+    f = team / "docs/pnoa/sprint-current.md"
+    f.write_text(f.read_text() + "| T-77 | " + "x" * 1600 + " | todo |\n")
+    assert "W_LINE_LENGTH" in warns(team)
+
+
+def test_sprint_file_size_alert(team):
+    f = team / "docs/pnoa/sprint-current.md"
+    f.write_text(f.read_text() + ("| T-88 | done row text |\n" * 3000))
+    assert "W_SPRINT_SIZE" in warns(team)
+    assert codes(team) == set()
+
+
+def test_owned_artifact_without_read_path(team):
+    mutate_policy(team, lambda p: p["agents"]["qa-lead"]["owns"].append("${DOCS}/new-report.md"))
+    assert "W_NO_READ_PATH" in warns(team)
+
+
+def test_extra_primary_agent_warned(team):
+    mutate_policy(team, lambda p: p["agents"]["qa-lead"].update(mode="primary"))
+    assert "W_PRIMARY" in warns(team)
+
+
+def test_migration_is_idempotent(team, capsys):
+    sys.path.insert(0, str(team / "scripts/agents/migrations"))
+    import importlib
+    m = importlib.import_module("m001_read_path")
+    m.ROOT = team
+    m.main([])
+    assert "0 change(s)" in capsys.readouterr().out
 
 
 def test_spec_changed_after_seal(team):
@@ -195,7 +310,7 @@ def test_command_to_unknown_agent(team):
 
 def test_every_code_has_a_test():
     text = Path(__file__).read_text()
-    runtime_only = {"E_MODEL_UNAVAILABLE", "E_RUNTIME_DRIFT"}  # covered by check_policy --runtime / oc_live_test
+    runtime_only = {"E_MODEL_UNAVAILABLE", "E_RUNTIME_DRIFT", "W_PENDING_CHECK"}  # runtime / always present in a fresh team
     missing = [c for c in check_policy.CODES if c not in runtime_only and f'"{c}"' not in text]
     assert not missing, f"codes without a test: {missing}"
 

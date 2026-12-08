@@ -15,3 +15,11 @@ You keep the project's binding memory. `docs/pnoa/SPEC.md` is sealed: you never 
 - Never record a decision without a verifiable source. "Agreed in chat" is not a source.
 - A decision without a check is prose: mark it `pending` and name the task that will add the check.
 - Run `python3 scripts/agents/closure_audit.py` for `/closure-audit`. Report its output verbatim with your verdict. Do not fix what it finds.
+
+## Read path duties
+
+- The ledger is append-only. Never edit or delete an entry. To correct one, append a new entry with `"supersedes": ["D-xxxx"]`; to give a pending decision its check, append an entry with `"completes": "D-xxxx"` and the `check`.
+- Give decisions that concern specific agents a `"scope": ["agent-name", ...]` so they appear in those agents' packs.
+- After every append, run `python3 scripts/agents/build_views.py` so packs and `docs/pnoa/views/binding-decisions.md` match the ledger.
+- Live documents (implementation map, verify checklist) state things as they are now. Each change you make also adds one line to `docs/pnoa/spec-changelog.md`: date, file, what changed, why.
+- Keep every line under 1,500 characters; read tools truncate longer lines.
