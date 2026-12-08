@@ -131,6 +131,35 @@
       "check": "pending",
       "pending_task": "T-validate",
       "status": "pending_check"
+    },
+    {
+      "id": "D-0015",
+      "date": "2026-12-08",
+      "sprint": 0,
+      "decision": "Add three Cordoba PNOA local providers as new modules: sources/terrain/cordoba_pnoa.py (terrain), sources/pointcloud/cordoba_pnoa.py (pointcloud) and sources/canopy/cordoba_pnoa.py (canopy, only if the human confirms canopy is required). Each self-registers via register(...) and is imported in its sources/<kind>/__init__.py. Provider id cordoba_pnoa per kind follows the file-name convention and is UNCONFIRMED until the register() calls exist in code. Reuse core/laz.py read() for whole-file LAZ and core/copc.Reader.read_near() for COPC.",
+      "source": "recon-notes.md:323-327 (no Spain/PNOA terrain/pointcloud/canopy provider exists; must be created), :99-104 and :114 (GridProvider and PointCloudProvider contracts in core/registry.py), :77 and :370-371 (registration convention: register() at module level, imported in sources/<kind>/__init__.py), :26 (KINDS already includes terrain, canopy and pointcloud - no new kind needed), SPEC 19 Phase 3. Evidence is recon-notes.md (T-00); ids are not yet present in the repo.",
+      "check": "pending",
+      "pending_task": "provider-specialist implements the three cordoba_pnoa modules with register(); tests/pnoa tests select them by id (pytest node ids TBD - tests/pnoa does not exist yet, baseline.md:76)",
+      "status": "pending_check"
+    },
+    {
+      "id": "D-0016",
+      "date": "2026-12-08",
+      "sprint": 0,
+      "decision": "Preprocessor is a separate package at tools/pnoa_preprocessor/ (PREPROC_PKG = tools/pnoa_preprocessor), run in an isolated PNOA_VENV via scripts/agents/run_pnoa.sh (python -m pnoa_preprocessor.cli). Preprocessing-only dependencies (PDAL/GDAL/laspy and similar) are NOT added to ACRMapGenerator core runtime deps; pyproject.toml:17-28 stays unchanged. Thin CLIs live under scripts/pnoa/ (PREPROC_CLI = scripts/pnoa).",
+      "source": "recon-notes.md:316-317 (run_pnoa.sh maps subcommands to python -m pnoa_preprocessor.cli in PNOA_VENV; PNOA_DATA_ROOT rejected on /mnt), :304 (AGENTS.md rule 3: derived data goes to processed/ under the data root), SPEC sections 7-8 (separate preprocessing package; keep preprocessing dependencies isolated from core runtime), pyproject.toml:17-28 (core dependencies list contains no PDAL/GDAL). Package does not exist yet (recon:329 - MISSING).",
+      "check": "pending",
+      "pending_task": "preprocess-lead creates tools/pnoa_preprocessor/pyproject.toml plus the package; code-reviewer confirms pyproject.toml core dependencies are unchanged",
+      "status": "pending_check"
+    },
+    {
+      "id": "D-0017",
+      "date": "2026-12-08",
+      "sprint": 0,
+      "decision": "Tests run only through bash scripts/agents/run_tests.sh collect|unit|pnoa|full (run_tests.sh:22-25). collect baseline: 338 tests, exit code 0, no collection errors (verify/baseline.md:14-15). full runs the whole repository suite and is reserved for qa-lead in /verify-loop only (AGENTS.md rule 7; agent_policy.json runners tests_collect/unit/pnoa/full). Direct pytest or python -m pytest is denied for all agents (check_policy.py BYPASS_CMDS).",
+      "source": "recon-notes.md:50-57 (run_tests.sh subcommands, venv, flock, timeout), docs/pnoa/verify/baseline.md:11-15 (collect command, exit code 0, 338 tests collected), AGENTS.md rule 7, agent_policy.json lines 165-176 (runners).",
+      "check": "E_RUNNER_BYPASS",
+      "status": "active"
     }
   ]
 }
