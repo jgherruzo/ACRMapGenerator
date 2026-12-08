@@ -14,6 +14,8 @@ No ACRMapGenerator code changes. Data acquisition and verification are specialis
 | docs/pnoa/research/geodesy/** | ADD | geodesy-specialist | CRS/vertical datum ADRs; horizontal likely ETRS89/UTM 30N per crs.py:26 but UNCONFIRMED for PNOA LiDAR; vertical UNCONFIRMED, only geodesy-specialist may verify with a cited source (AGENTS.md rule 4; recon Q3 and :333) |
 | docs/pnoa/data-acquisition.md | ADD | lidar-data-specialist | Manual download procedure if CNIG catalogue needs interactive tile selection or terms acceptance (SPEC 9.2) |
 
+Ordering (D-0028, human approval 2026-12-08): the Phase 2 package skeleton, inspect.py and tests/pnoa/** are pulled forward ahead of the Phase 1 raw-tile inspection (`run_pnoa.sh inspect`) and the Phase 1 gate; the full Phase 2 preprocessor (DTM/DSM/CHM/intensity/manifest) still follows the gate.
+
 UNCONFIRMED in Phase 1: pilot route (5-10 km rally route in Córdoba province — recon Q1), CNIG tile IDs, CRS, vertical datum, acquisition date, licence.
 
 ### Phase 2 — Preprocessor (SPEC 19:782-789; SPEC sections 7-9)
