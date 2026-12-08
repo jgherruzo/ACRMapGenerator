@@ -41,7 +41,7 @@ Group `execution`, level 3, tier `coder` (opencode/deepseek-v4.1-flash-free).
 - `gdal`
 - `terrain-hydrology`
 
-**Data root:** read-only access to `/home/simulador/data/cordoba_pnoa`; data is written only through runners.
+**Data root:** read-only access to `~/data/cordoba_pnoa`; data is written only through runners.
 
 **Web:** denied.
 

@@ -42,7 +42,7 @@ Group `cross-cutting`, level 3, tier `lead` (opencode/big-pickle).
 
 - none
 
-**Data root:** read-only access to `/home/simulador/data/cordoba_pnoa`; data is written only through runners.
+**Data root:** read-only access to `~/data/cordoba_pnoa`; data is written only through runners.
 
 **Web:** denied.
 

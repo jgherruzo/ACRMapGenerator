@@ -1,5 +1,5 @@
 <!-- GENERATED from agents/policy/agent_policy.json by scripts/agents/gen_agents.py. Do not edit; change the policy and regenerate. -->
-<!-- view-sources: {"docs/pnoa/decisions-ledger.yaml": "ecfce54c86b57bf500be8a74d59ae5b7cd2ec2e0013fb6862724aeacc0f7d53c"} -->
+<!-- view-sources: {"docs/pnoa/decisions-ledger.yaml": "7b9d72f5fdf00e4e58eb81a7dc840498466b84fd3a3f03b6c4d360e6f613cf14"} -->
 # Binding decisions
 
 > Generated view, not normative. If it disagrees with its source, the source wins: say so in your report. If this view is missing or reported STALE, read `docs/pnoa/decisions-ledger.yaml` and ignore superseded entries and say that you did.
@@ -30,3 +30,5 @@
 | D-0023 | Editorial shrinking of sealed or append-only files is not allowed until a verified reseal script exists (identical counts, verified diff, human approval). | E_SPEC_HASH, E_LEDGER_EDIT | active | Same lesson, point 6. No such script yet: the hash and append-only checks block hand-trimming. |
 | D-0024 | sprint-current.md holds the current plan only; finished rows move to docs/pnoa/sprints/ at sprint close (/close-sprint); lines stay under 1,500 characters. | W_SPRINT_SIZE, W_LINE_LENGTH | active | Same lesson, point 7. |
 | D-0025 | Every owned artifact declares its read path (writer, readers, view) in the policy before agents start writing it. | W_NO_READ_PATH | active | Same lesson, design rule. |
+| D-0026 | Pilot route accepted as a pilot exception to the 5-10 km spec target: "SS 4+7 Espiel, Rally Sierra Morena 2026", 4.82 km, along N-502a and N-432A, ACR scenario `espiel_ss4`, working CRS EPSG:25830. Route geometry source: GPX export from Rally-Maps.com (RallyToGPX). Human explicitly accepts the <5 km length as a pilot exception. Vertical datum UNCONFIRMED; tile IDs, CRS verification and licence remain UNCONFIRMED. | pending | pending_check | Human gate decision, 2026-12-08 (Phase 0 closure); route geometry: Rally-Maps.com / RallyToGPX GPX export. |
+| D-0027 | DATA_ROOT intended configured value is `~/data/cordoba_pnoa` (works on both of the human's machines). Context: D-0015 (providers read under DATA_ROOT) and D-0025 (owned artifacts declare read paths); no ledger entry for DATA_ROOT existed, so nothing is superseded. runner.env application is human-only; run_pnoa.sh rejects PNOA_DATA_ROOT on /mnt, so the value must resolve outside /mnt on each machine. | pending | pending_check | Human gate decision, 2026-12-08 (Phase 0 closure); run_pnoa.sh /mnt constraint (recon-notes.md :316-317). |

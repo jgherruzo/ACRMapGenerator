@@ -22,7 +22,7 @@
     "PREPROC_TESTS": "tests/pnoa",
     "ACR_SRC": "src/acr_map_generator",
     "DOCS": "docs/pnoa",
-    "DATA_ROOT": "/home/simulador/data/cordoba_pnoa"
+    "DATA_ROOT": "~/data/cordoba_pnoa"
   },
   "models": {
     "rule": "Only OpenCode Zen free models (cost 0). Models that use prompts for training are allowed: this project is not sensitive (D-0001).",

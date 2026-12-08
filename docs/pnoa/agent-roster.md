@@ -86,7 +86,7 @@
 - `docs/pnoa/SPEC.md`
 - `docs/pnoa/agent-roster.md`
 - `docs/pnoa/packs/**`
-- `/home/simulador/data/cordoba_pnoa/**`
+- `~/data/cordoba_pnoa/**`
 - `docs/pnoa/views/**`
 
 ## Model tiers

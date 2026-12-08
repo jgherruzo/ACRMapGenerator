@@ -243,6 +243,27 @@
       "check": "W_NO_READ_PATH",
       "status": "active",
       "migration": "m001-read-path"
+    },
+    {
+      "id": "D-0026",
+      "date": "2026-12-08",
+      "sprint": 0,
+      "decision": "Pilot route accepted as a pilot exception to the 5-10 km spec target: \"SS 4+7 Espiel, Rally Sierra Morena 2026\", 4.82 km, along N-502a and N-432A, ACR scenario `espiel_ss4`, working CRS EPSG:25830. Route geometry source: GPX export from Rally-Maps.com (RallyToGPX). Human explicitly accepts the <5 km length as a pilot exception. Vertical datum UNCONFIRMED; tile IDs, CRS verification and licence remain UNCONFIRMED.",
+      "source": "Human gate decision, 2026-12-08 (Phase 0 closure); route geometry: Rally-Maps.com / RallyToGPX GPX export.",
+      "check": "pending",
+      "pending_task": "Phase 1 route validation task (to be assigned in sprint-current.md): confirm pilot route geometry/CRS (EPSG:25830) against Rally-Maps.com/RallyToGPX GPX, tile coverage for the 4.82 km corridor, and vertical datum status; will add the real check.",
+      "status": "pending_check",
+      "scope": ["preprocess-lead"]
+    },
+    {
+      "id": "D-0027",
+      "date": "2026-12-08",
+      "sprint": 0,
+      "decision": "DATA_ROOT intended configured value is `~/data/cordoba_pnoa` (works on both of the human's machines). Context: D-0015 (providers read under DATA_ROOT) and D-0025 (owned artifacts declare read paths); no ledger entry for DATA_ROOT existed, so nothing is superseded. runner.env application is human-only; run_pnoa.sh rejects PNOA_DATA_ROOT on /mnt, so the value must resolve outside /mnt on each machine.",
+      "source": "Human gate decision, 2026-12-08 (Phase 0 closure); run_pnoa.sh /mnt constraint (recon-notes.md :316-317).",
+      "check": "pending",
+      "pending_task": "human applies runner.env with DATA_ROOT=~/data/cordoba_pnoa outside /mnt (policy variables.DATA_ROOT); verification task (to be assigned in sprint-current.md) confirms run_pnoa.sh applies it and no /mnt data root is used; will add the real check.",
+      "status": "pending_check"
     }
   ]
 }

@@ -37,7 +37,7 @@ Group `execution`, level 3, tier `vision` (opencode/mimo-v2.6-flash-free).
 
 - `terrain-hydrology`
 
-**Data root:** read-only access to `/home/simulador/data/cordoba_pnoa`; data is written only through runners.
+**Data root:** read-only access to `~/data/cordoba_pnoa`; data is written only through runners.
 
 **Web:** denied.
 
