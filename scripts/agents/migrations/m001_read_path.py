@@ -117,7 +117,8 @@ def load(path: Path):
 
 def dump(path: Path, data, dry: bool, changes: list):
     text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
-    if path.read_text(encoding="utf-8") != text:
+    # compare content, not formatting: a missing final newline is not a change
+    if json.loads(path.read_text(encoding="utf-8")) != data:
         changes.append(f"update {path.relative_to(ROOT)}")
         if not dry:
             path.write_text(text, encoding="utf-8")

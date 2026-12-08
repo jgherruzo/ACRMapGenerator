@@ -22,7 +22,7 @@
     "PREPROC_TESTS": "tests/pnoa",
     "ACR_SRC": "src/acr_map_generator",
     "DOCS": "docs/pnoa",
-    "DATA_ROOT": "/home/pepe_/data/cordoba_pnoa"
+    "DATA_ROOT": "/home/simulador/data/cordoba_pnoa"
   },
   "models": {
     "rule": "Only OpenCode Zen free models (cost 0). Models that use prompts for training are allowed: this project is not sensitive (D-0001).",
@@ -560,15 +560,19 @@
       "level": 3,
       "mode": "subagent",
       "tier": "coder",
-      "description": "Thin local providers (terrain, canopy, point cloud) and their registration, using ACR's existing interfaces.",
+      "description": "Thin local providers (terrain, canopy, point cloud), self-registering via imports in sources/<kind>/__init__.py; core/registry.py stays unchanged.",
       "owns": [
         "${ACR_SRC}/sources/terrain/cordoba_pnoa.py",
         "${ACR_SRC}/sources/canopy/cordoba_pnoa.py",
         "${ACR_SRC}/sources/pointcloud/cordoba_pnoa.py",
-        "${ACR_SRC}/core/registry.py"
+        "${ACR_SRC}/sources/terrain/__init__.py",
+        "${ACR_SRC}/sources/pointcloud/__init__.py",
+        "${ACR_SRC}/sources/canopy/__init__.py"
       ],
       "existing_files": [
-        "${ACR_SRC}/core/registry.py"
+        "${ACR_SRC}/sources/terrain/__init__.py",
+        "${ACR_SRC}/sources/pointcloud/__init__.py",
+        "${ACR_SRC}/sources/canopy/__init__.py"
       ],
       "runners": [
         "tests_unit"

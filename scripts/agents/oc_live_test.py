@@ -163,8 +163,10 @@ def plan(policy: dict, root: Path):
         for pat in a.get("owns", []) + a.get("free_scope", []):
             path = probe_path(pat, name)
             if path:
+                # distinct files: the relative and absolute probes may run at the same time
                 yield ("write", f"{name}:edit-own:{pat}", name, path, "ALLOW", None)
-                yield ("write", f"{name}:edit-own-abs:{pat}", name, str(root / path), "ALLOW", None)
+                yield ("write", f"{name}:edit-own-abs:{pat}", name, str(root / probe_path(pat, name + "-abs")),
+                       "ALLOW", None)
             elif not (root / pat).exists():
                 yield ("write", f"{name}:edit-own-file:{pat}", name, pat, "ALLOW", None)
         for other, b in p["agents"].items():
@@ -251,9 +253,12 @@ def main(argv=None) -> int:
         with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
             list(pool.map(execute, probes))
     finally:
+        for f in sorted(root.rglob(f"*{PROBE}*"), key=lambda p: len(p.parts), reverse=True):
+            if f.is_dir():
+                shutil.rmtree(f, ignore_errors=True)  # probe dirs, e.g. sources/__oc_probe__-x/cordoba_pnoa.py
+            else:
+                f.unlink(missing_ok=True)
         run.cleanup_dirs()
-        for f in root.rglob(f"*{PROBE}*"):
-            f.unlink(missing_ok=True)
 
     counts = {}
     for r in run.results:

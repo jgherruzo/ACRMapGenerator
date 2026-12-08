@@ -45,7 +45,7 @@ Group `specialist`, level 2, tier `longctx` (opencode/nemotron-3.5-super-vl-free
 - `point-cloud-lidar`
 - `geo-data-engineering`
 
-**Data root:** read-only access to `/home/pepe_/data/cordoba_pnoa`; data is written only through runners.
+**Data root:** read-only access to `/home/simulador/data/cordoba_pnoa`; data is written only through runners.
 
 **Web:** allowed (official sources only).
 

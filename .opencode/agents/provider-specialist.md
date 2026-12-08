@@ -1,5 +1,5 @@
 ---
-description: Thin local providers (terrain, canopy, point cloud) and their registration, using ACR's existing interfaces.
+description: Thin local providers (terrain, canopy, point cloud), self-registering via imports in sources/<kind>/__init__.py; core/registry.py stays unchanged.
 mode: subagent
 model: opencode/deepseek-v4.1-flash-free
 ---
@@ -25,11 +25,15 @@ Group `execution`, level 3, tier `coder` (opencode/deepseek-v4.1-flash-free).
 - `src/acr_map_generator/sources/terrain/cordoba_pnoa.py`
 - `src/acr_map_generator/sources/canopy/cordoba_pnoa.py`
 - `src/acr_map_generator/sources/pointcloud/cordoba_pnoa.py`
-- `src/acr_map_generator/core/registry.py`
+- `src/acr_map_generator/sources/terrain/__init__.py`
+- `src/acr_map_generator/sources/pointcloud/__init__.py`
+- `src/acr_map_generator/sources/canopy/__init__.py`
 
 **Existing upstream files you may change (minimal diff, reviewed):**
 
-- `src/acr_map_generator/core/registry.py`
+- `src/acr_map_generator/sources/terrain/__init__.py`
+- `src/acr_map_generator/sources/pointcloud/__init__.py`
+- `src/acr_map_generator/sources/canopy/__init__.py`
 
 **Commands you may run (besides read-only git/ls/grep):**
 

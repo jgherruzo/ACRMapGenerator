@@ -59,7 +59,9 @@
 | `src/acr_map_generator/sources/terrain/cordoba_pnoa.py` | `provider-specialist` |
 | `src/acr_map_generator/sources/canopy/cordoba_pnoa.py` | `provider-specialist` |
 | `src/acr_map_generator/sources/pointcloud/cordoba_pnoa.py` | `provider-specialist` |
-| `src/acr_map_generator/core/registry.py` | `provider-specialist` |
+| `src/acr_map_generator/sources/terrain/__init__.py` | `provider-specialist` |
+| `src/acr_map_generator/sources/pointcloud/__init__.py` | `provider-specialist` |
+| `src/acr_map_generator/sources/canopy/__init__.py` | `provider-specialist` |
 | `tests/pnoa/**` | `test-specialist` |
 | `tools/pnoa_preprocessor/src/pnoa_preprocessor/validate.py` | `validation-specialist` |
 | `tools/pnoa_preprocessor/src/pnoa_preprocessor/compare.py` | `validation-specialist` |
@@ -84,7 +86,7 @@
 - `docs/pnoa/SPEC.md`
 - `docs/pnoa/agent-roster.md`
 - `docs/pnoa/packs/**`
-- `/home/pepe_/data/cordoba_pnoa/**`
+- `/home/simulador/data/cordoba_pnoa/**`
 - `docs/pnoa/views/**`
 
 ## Model tiers
