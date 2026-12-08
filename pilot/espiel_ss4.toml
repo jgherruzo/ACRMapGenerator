@@ -1,0 +1,63 @@
+# Stage file template (schema acrmg/stage, version 1; reference: docs/stage-format.md).
+# A stage file is <project>/<stage>/<stage>.toml; its stage id is <project>_<stage> (e.g. la_fauge/ss1/ss1.toml
+# is la_fauge_ss1), and the project's file <project>.acrmg holds the menu location ([location]).
+# The stage's line (the road: the build follows it as drawn) is in its route file, <stage>/<stage>.route.geojson.
+# Make a stage in the app, or with `acr-map-generator import-route --all <route file>` (writes the route file and
+# fills [route], [timing], [source] from a KML/KMZ/GPX/GeoJSON file), fill in the TODOs, then run
+# `acr-map-generator validate <id>` and `acr-map-generator build <id>`.
+# File and folder names: lowercase letters, digits, underscores. Validation fails until the TODO values are replaced.
+
+schema = "acrmg/stage"
+version = 1
+notes = ""                # free text about the real stage; never used for geometry
+
+# The stage (ACR DT_Tracks / DT_TracksVariants).
+[stage]
+name = "Espiel"
+title = "SS4 Espiel - Rally Sierra Morena 2026"
+
+# The real event (optional).
+[event]
+name = "Rally Sierra Morena"
+code = "SS4"
+year = 2026
+
+[source]
+file = "SS_4+7_-_Espiel.gpx"
+line = "SS 4+7 - Espiel"
+imported = 2026-12-08
+note = "The line is the road: the build follows it as drawn. Route from Rally-Maps.com (RallyToGPX export), SS 4+7 Espiel, Rally Sierra Morena 2026."
+
+# From `import-route` (SS_4+7_-_Espiel.gpx, line 'SS 4+7 - Espiel'): the line is 4.82 km, from the line start to the line end;
+# it is in the stage's route file and the build uses it as the road's centre line.
+[route]
+roads = ["N-502a", "N-432A"]
+length_km = 4.80
+surface = "TarmacSmooth"    # from OSM: N-502a (highway=tertiary)
+
+[timing]
+
+[terrain]
+crs = "EPSG:25830"         # working CRS in metres (EPSG:2154 Lambert-93 for France/Corsica)
+resolution = 1.0          # base DTM cell size (m); a 0.5 m corridor is fetched around the road anyway
+margin = 1000             # m added around the line for the fetch area
+
+# Reference pages about the real stage, carried into the exports (never fetched).
+[[links]]
+title = "Rally-Maps: SS 4+7 Espiel"
+url = "https://www.rally-maps.com/Rally-Sierra-Morena-2026/Espiel"
+
+# Optional: a stage package (terrain glb tiles, spline) to look at the meshes in Blender
+# (scripts/blender_view_package.py). The build makes it only with this section.
+# [export.package]
+# id = "MyStage"         # [A-Za-z0-9]+, used as the package folder name
+
+[export.stage_ir]
+id = "espiel_ss4"       # Stage IR id (acr-extrastages builder input)
+
+[[export.stage_ir.variants]]
+name = "full"             # the whole stage
+
+# [[export.stage_ir.variants]]
+# name = "host"           # longest section that fits the host level without enlarging it
+# fit_host = true
