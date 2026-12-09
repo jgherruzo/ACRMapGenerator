@@ -140,6 +140,8 @@ def build_config(policy: dict) -> dict:
         "$schema": "https://opencode.ai/config.json",
         "default_agent": rt["default_agent"],
         "small_model": policy["models"]["tiers"][rt["small_model_tier"]]["model"],
+        # Director -> lead -> specialist needs 2 levels of nesting; OpenCode defaults to 1.
+        "subagent_depth": rt.get("subagent_depth", 1),
         "permission": {"*": "deny"},
         "agent": {},
     }

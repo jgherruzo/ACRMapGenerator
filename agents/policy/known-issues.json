@@ -42,6 +42,13 @@
       "accepted_because": "They only raise alerts; the share of the window is what matters, not the exact count.",
       "watch": "If a model fails with context errors below the alert level, lower chars_per_token in the policy.",
       "probes": []
+    },
+    {
+      "id": "KNOWN-007",
+      "what": "oc_live_test.py cannot execute Task probes (they would call a model). Delegation is checked from the resolved rules and from subagent_depth in `opencode debug config`, not by a real nested Task.",
+      "accepted_because": "A permission allow is not the whole runtime: subagent_depth (default 1) blocked leads from reaching specialists although every task rule was correct. The static and config checks now cover that limit.",
+      "watch": "After any OpenCode upgrade, run one real /execute row through a lead and confirm check_subagents.py shows a grandchild session.",
+      "probes": []
     }
   ]
 }

@@ -13,7 +13,8 @@
       "general",
       "explore"
     ],
-    "small_model_tier": "docs"
+    "small_model_tier": "docs",
+    "subagent_depth": 2
   },
   "variables": {
     "PREPROC_PKG": "tools/pnoa_preprocessor",
@@ -794,6 +795,7 @@
     }
   ],
   "migrations": [
-    "m001-read-path"
+    "m001-read-path",
+    "m002-subagent-depth"
   ]
 }

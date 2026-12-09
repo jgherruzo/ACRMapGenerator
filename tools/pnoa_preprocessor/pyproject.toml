@@ -1,0 +1,23 @@
+[project]
+name = "pnoa-preprocessor"
+version = "0.1.0"
+description = "Offline PNOA LiDAR/terrain preprocessing for ACRMapGenerator (isolated from the ACR runtime)."
+requires-python = ">=3.12"
+dependencies = [
+    "acr-map-generator",
+    "laspy",
+    "pyyaml",
+]
+
+[tool.uv.sources]
+acr-map-generator = { path = "../..", editable = true }
+
+[dependency-groups]
+# `run_tests.sh pnoa` runs pytest inside this project's environment.
+dev = [
+    "pytest>=9.2.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.12.17,<0.13.0"]
+build-backend = "uv_build"

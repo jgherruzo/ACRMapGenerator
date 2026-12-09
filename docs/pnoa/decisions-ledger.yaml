@@ -253,7 +253,9 @@
       "check": "pending",
       "pending_task": "Phase 1 route validation task (to be assigned in sprint-current.md): confirm pilot route geometry/CRS (EPSG:25830) against Rally-Maps.com/RallyToGPX GPX, tile coverage for the 4.82 km corridor, and vertical datum status; will add the real check.",
       "status": "pending_check",
-      "scope": ["preprocess-lead"]
+      "scope": [
+        "preprocess-lead"
+      ]
     },
     {
       "id": "D-0027",
@@ -274,7 +276,35 @@
       "check": "pending",
       "pending_task": "No natural check home exists without editing code (this task may not edit code): add a sprint-order check (e.g. E_SPRINT_ORDER in scripts/agents/check_policy.py, or a /verify-loop step) that sprint-current.md lists T-05/T-06/T-07 before T-08 and T-09 before the Phase 1 gate; task to be assigned in sprint-current.md",
       "status": "pending_check",
-      "scope": ["preprocess-lead", "laz-specialist", "test-specialist", "lidar-data-specialist", "geodesy-specialist", "pnoa-director"]
+      "scope": [
+        "preprocess-lead",
+        "laz-specialist",
+        "test-specialist",
+        "lidar-data-specialist",
+        "geodesy-specialist",
+        "pnoa-director"
+      ]
+    },
+    {
+      "id": "D-0029",
+      "date": "2026-12-08",
+      "sprint": 0,
+      "decision": "D-0016 check completed: preprocessor pyproject.toml (tools/pnoa_preprocessor/pyproject.toml) reuses ACRMapGenerator as an editable path source (path = \"../..\", editable = true), declares only ACR-missing deps (laspy, pyyaml; numpy/pyproj stay transitive), dev pytest>=9.2.0 matching the root, uv_build backend matching the root; root pyproject.toml:17-28 core deps unchanged. T-12 fixed the pyproject.toml; T-13 code-reviewer returned PASS with no blocking findings.",
+      "completes": "D-0016",
+      "source": "tools/pnoa_preprocessor/pyproject.toml (T-12); docs/pnoa/reviews/T-12-pyproject.md (T-13 review, PASS, no blocking findings); root pyproject.toml:17-28 unchanged; human instruction 2026-12-08.",
+      "check": "tests/pnoa/test_packaging.py::test_preprocessor_pyproject_isolated",
+      "status": "active",
+      "note": "node id supplied by T-07 (test-specialist); T-07 must create exactly this test asserting the pyproject isolation above."
+    },
+    {
+      "id": "D-0030",
+      "date": "2026-12-09",
+      "sprint": 0,
+      "decision": "OpenCode subagent_depth is 2 so leads can delegate to their specialists; specialists still cannot delegate (task deny).",
+      "source": "OpenCode 1.19.6 error 'Subagent depth limit reached (1)' when preprocess-lead called laz-specialist (Phase 1 part B).",
+      "check": "E_TASK_GRAPH",
+      "status": "active",
+      "migration": "m002-subagent-depth"
     }
   ]
 }

@@ -118,6 +118,11 @@ def test_unreachable_agent(team):
     assert "E_TASK_GRAPH" in codes(team)
 
 
+def test_nesting_depth_must_allow_leads_to_delegate(team):
+    mutate_policy(team, lambda p: p["runtime"].update(subagent_depth=1))
+    assert "E_TASK_GRAPH" in codes(team)
+
+
 def test_escalation_only_from_leads(team):
     mutate_policy(team, lambda p: p["agents"]["spec-keeper"].update(task=["developer-escalation"]))
     assert "E_TASK_GRAPH" in codes(team)

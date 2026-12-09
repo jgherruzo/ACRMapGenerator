@@ -1,0 +1,35 @@
+# PNOA Córdoba preprocessing configuration (SPEC 11).
+# Defaults only: reconcile pilot route/buffers with the actual ACR scenario.
+# Copy to config.local.yaml for a real run. Keep data outside the repository.
+
+dataset:
+  name: cordoba_pnoa_pilot
+  root: /data/cordoba_pnoa
+  horizontal_crs: EPSG:25830
+  # UNCONFIRMED until geodesy-specialist cites a source (SPEC 4).
+  vertical_reference_status: verify
+  source_product: PNOA_LIDAR_THIRD_COVERAGE
+
+processing:
+  target_dtm_resolution_m: 0.5
+  fallback_dtm_resolution_m: 1.0
+  canopy_resolution_m: 1.0
+  intensity_resolution_m: 0.5
+  ground_class_codes: [2]
+  preserve_original_laz: true
+  create_ground_laz: true
+  create_classified_laz: true
+  create_intensity_count_raster: true
+  raster_format: GTiff
+  create_cog: true
+
+pilot:
+  # D-0028: human-approved pilot route (SPEC 11 sample is ./pilot/cordoba_stage.geojson).
+  route_file: ./pilot/espiel_ss4.route.geojson
+  corridor_buffer_m: 60
+  tile_buffer_m: 100
+
+validation:
+  require_known_vertical_reference: true
+  fail_on_missing_crs: true
+  fail_on_raster_misalignment: true

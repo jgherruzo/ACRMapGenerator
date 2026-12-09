@@ -14,7 +14,9 @@ case "$PNOA_DATA_ROOT" in "$ROOT"|"$ROOT"/*) echo "PNOA_DATA_ROOT must be outsid
 mkdir -p "$PNOA_DATA_ROOT"/{raw/laz,raw/elevation,raw/orthophoto,processed/pointcloud/classified,processed/pointcloud/ground,processed/terrain,processed/intensity,processed/metadata,logs}
 
 if [[ "${1:-}" == "--freeze-raw" ]]; then
-  ( cd "$PNOA_DATA_ROOT/raw" && find . -type f ! -name 'SHA256SUMS' -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS )
+  # Windows Explorer copies into WSL leave <file>:Zone.Identifier streams; they are not data.
+  find "$PNOA_DATA_ROOT/raw" -name '*:Zone.Identifier' -type f -delete 2>/dev/null || true
+  ( cd "$PNOA_DATA_ROOT/raw" && find . -type f ! -name 'SHA256SUMS' ! -name '*:Zone.Identifier' -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS )
   chmod -R a-w "$PNOA_DATA_ROOT/raw"
   echo "raw/ frozen read-only; checksums in raw/SHA256SUMS ($(wc -l < "$PNOA_DATA_ROOT/raw/SHA256SUMS") files)"
 fi

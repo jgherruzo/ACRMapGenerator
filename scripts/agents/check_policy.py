@@ -188,6 +188,12 @@ def check_task_graph(policy, rep):
             rep.err("E_TASK_GRAPH", f"{n} may call developer-escalation but is not a lead")
     if default not in agents:
         rep.err("E_DEFAULT_AGENT", f"default agent {default} not in policy")
+    # OpenCode refuses a Task when the caller's nesting level >= subagent_depth (default 1).
+    depth = policy["runtime"].get("subagent_depth", 1)
+    for n, a in agents.items():
+        if a.get("task") and a["level"] > depth:
+            rep.err("E_TASK_GRAPH", f"{n} (level {a['level']}) delegates, but subagent_depth={depth} "
+                                    f"blocks Tasks from nesting level {a['level'] - 1}; set runtime.subagent_depth >= {a['level']}")
 
 
 def check_models(policy, rep):
@@ -392,6 +398,9 @@ def runtime_checks(policy, cfg, root, rep):
     conf = json.loads(run_oc(["debug", "config"], root).stdout)
     if conf.get("default_agent") != policy["runtime"]["default_agent"]:
         rep.err("E_DEFAULT_AGENT", f"OpenCode resolves default_agent={conf.get('default_agent')}")
+    want = policy["runtime"].get("subagent_depth", 1)
+    if conf.get("subagent_depth", 1) != want:
+        rep.err("E_TASK_GRAPH", f"OpenCode resolves subagent_depth={conf.get('subagent_depth', 1)}, policy wants {want}")
     for b in policy["runtime"]["disable_builtin_agents"]:
         r = run_oc(["debug", "agent", b], root)
         if r.returncode == 0 and r.stdout.strip().startswith("{"):
