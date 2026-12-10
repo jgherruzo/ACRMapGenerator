@@ -49,6 +49,13 @@
       "accepted_because": "A permission allow is not the whole runtime: subagent_depth (default 1) blocked leads from reaching specialists although every task rule was correct. The static and config checks now cover that limit.",
       "watch": "After any OpenCode upgrade, run one real /execute row through a lead and confirm check_subagents.py shows a grandchild session.",
       "probes": []
+    },
+    {
+      "id": "KNOWN-008",
+      "what": "tests/test_install.py::test_the_stage_start_from_its_stage_ir (upstream ACR test) fails when the repo lives on C: (/mnt/c, DrvFs): mtime resolution collides in install.py's _ir_head cache.",
+      "accepted_because": "Pre-existing upstream behaviour caused by the repo location, not by PNOA work; install.py and the test are untouched (git diff).",
+      "watch": "Re-check after merging upstream releases; it must pass when the repo is on the Linux filesystem.",
+      "probes": []
     }
   ]
 }

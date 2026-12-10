@@ -23,7 +23,7 @@ import check_subagents  # noqa: E402
 import closure_audit  # noqa: E402
 import gen_agents  # noqa: E402
 
-TEAM_PATHS = ["agents", "scripts/agents", ".opencode", "docs/pnoa", "AGENTS.md", "opencode.jsonc"]
+TEAM_PATHS = ["agents", "scripts/agents", ".opencode/agents", ".opencode/commands", "docs/pnoa", "AGENTS.md", "opencode.jsonc"]
 
 
 @pytest.fixture()
@@ -32,7 +32,7 @@ def team(tmp_path):
         src = REPO / rel
         dst = tmp_path / rel
         if src.is_dir():
-            shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__"))
+            shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__", "node_modules", "*.laz", "*.LAZ"))
         else:
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
