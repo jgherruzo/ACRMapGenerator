@@ -60,8 +60,9 @@ comes from `stage.json` and can be overridden:
 | `-LogoColors` | plate colours, `"<plate>,<stripe>,..."` |
 | `-SkySection` | a `config/sky.toml` section; default: the sun of the stage's own place, from `coordinates.start_geo` (spec `Sky`: a local summer afternoon; none in the IR: the host sky as shipped) |
 | `-SkyTimeZone` | that sun's UTC offset in force there on its date (ACRMG passes the legal one); default: the longitude's hour |
-| `-VisualStyle` | a `[textured.<style>]` of `config/visuals.toml` for the road look; default: `gravel_fine` (Loutraki's gravel road) for a gravel stage that is mostly `GravelFine`, the Greek stages' gravel, else by the surface (Tarmac: Alsace asphalt, Gravel: Hafren's gravel) |
+| `-VisualStyle` | a `[textured.<style>]` of `config/visuals.toml` for the road look; default: `gravel_fine` (Loutraki's gravel road) for a gravel stage that is mostly `GravelFine`, the Greek stages' gravel, else by the surface (Tarmac: Monte Carlo's asphalt, Gravel: Hafren's gravel) |
 | `-GroundOffset` | metres added to the computed placement height |
+| `-ServicePark` | the service park beside the start of the road: `WalesServicePark`, `AlsaceServicePark`, `GreeceServicePark`, `MonteCarloServicePark`, `SwedenServicePark`, or `none`; default: the park of the road look's location (`tarmac_montecarlo` Monte Carlo, `tarmac_alsace*` Alsace, `tarmac_greece` / `gravel_fine` / `gravel_elatia` Greece, `gravel_hard` Wales, `snow_*` Sweden), else of the surface (Tarmac Monte Carlo, Gravel Wales, Snow Sweden) |
 | `-NoMenuImages` | keep the template's track map / route map / height profile |
 
 Stages of the same location share its row: give them the same location name (or `-LocationRow`).
@@ -72,12 +73,33 @@ Stages of the same location share its row: give them the same location name (or 
 pwsh -File mods\additive\build.ps1 -Stages work\acr\specs-ir -Verify
 ```
 
-For each spec with `IrDir`, `stage-build` runs without the DR2-only options (no DR2 render ground, canopies or
-default sky) and adds what the IR carries: the vista ring when `render/vista.glb` exists, pace notes when
-`pacenotes.tokens` is non-empty, object collision when `objects` is set, and the spec's own `Sky` as a `[stage]` section added to a copy of `config/sky.toml` when it has no `SkySection`. The road is drawn with the material of the
-spec's `Location.Surface` (`--visuals-style`, `[textured.<surface>]` in `config/visuals.toml`): Tarmac uses Alsace's
-asphalt (`MI_MunsterAsphalt1`) with UVs in the layout of Munster's road meshes; a surface without such a section keeps
-Hafren's gravel road. When the IR has `render/ground_bake/manifest.json`, the ground (the collision mesh minus the road)
+For each spec with `IrDir`, `stage-build` runs with `--ir-producer 1` (fork extension: the rules for IRs from other
+producers only, e.g. the road's codes taken under the centreline itself) and without the DR2-only options (no DR2
+render ground, canopies or default sky), and adds what the IR carries: the vista ring when `render/vista.glb` exists, pace notes when
+`pacenotes.tokens` is non-empty, object collision when `objects` is set (drawn from the IR's object render meshes;
+with a ground bake, each wall class with an `object_<class>_texture` in `[textured]` of `config/visuals.toml` gets
+that game texture as a new MIC, box-mapped every `object_<class>_tile_m`; a template with `acr_render` {`mesh`,
+`material`, `transform`} is drawn with that game static mesh instead, read from the game at build time, with its own UVs
+and that game material, the transform placing it in the template's frame: see `acr-ref mesh-uv <mesh> --out f.obj`; with
+`material` null each mesh section in its own material, e.g. trees: [stage-ir.md](stage-ir.md#objectstemplatesacr_render-fork-extension)), and the spec's own `Sky` as a `[stage]` section added to a copy of `config/sky.toml` when it has no `SkySection`.
+With a spec `ServicePark` (fork extension), that vanilla park level is streamed in (an always-loaded streaming level of the stage's
+persistent level, relocated to `/Game/<ContentRoot>/Stages/<Id>/<Id>ServicePark`) at the first place within 1 km of the
+first gate whose pad keeps 50 m from the road, its target points (start, refuel, music) moved with it and the host's own
+park hidden. The ground under the pad is levelled to the park's floor, blended back to the terrain over 40 m, in the
+visible ground and in the physics collision alike, and drawn with `service_park_texture` of `[textured]` in
+`config/visuals.toml` (gravel, every `service_park_tile_m`). What stood on the park level's own terrain is hidden with
+it: its terrain tile, trees and grass, and the props below its floor (`acr-ref service-park-survey <legacy root> <park>...`
+lists, per park, what is kept and what is hidden).
+The road is drawn with the material of the spec's `VisualStyle` when it names one (`--visuals-style`,
+`[textured.<style>]` in `config/visuals.toml`; ACRMapGenerator writes the style of most of the road of the menu's kind:
+tarmac `tarmac_montecarlo`, `tarmac_alsace`, `tarmac_alsace_dark`, `tarmac_greece`; gravel `gravel_hard`
+(Hafren's), `gravel_fine` (Loutraki's, also for a gravel stage that is mostly GravelFine), `gravel_elatia`; snow
+`snow_vargasen`), else of the spec's `Location.Surface` (`[textured.<surface>]`): Tarmac uses Monte Carlo's asphalt
+(`MI_SisteronAsphalt1`: cracks, tyre marks) with UVs in the layout of Sisteron's road meshes; a surface without such
+a section keeps
+Hafren's gravel road. A Stage IR whose `surface_segments` carry a `style` (ACRMapGenerator: the look chosen per surface
+stretch) has each stretch drawn in its own (`RoadLooks.cs`); `VisualStyle` and `VisualStyles` are then for the stretches
+without one. When the IR has `render/ground_bake/manifest.json`, the ground (the collision mesh minus the road)
 gets those colour tiles (`--visuals-ground-bake`), as new Texture2D / MIC packages in the stage container. Then the usual overlay, relocate, menu images and registry. `-Verify` re-reads everything with CUE4Parse (`work\acr\additive\check\verify.txt`).
 
 Output: `work\acr\additive\dist\<prefix>_s_<id>_P.*` per stage and `<prefix>_registry_P.*`.

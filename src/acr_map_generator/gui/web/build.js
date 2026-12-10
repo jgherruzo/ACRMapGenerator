@@ -90,7 +90,7 @@ function showBuildNone() {
     el("div", { className: "muted", textContent: "Pick a stage in the list or on the map, or build every stage at once (Build all)." })
   );
   build.ir = null;
-  for (const id of ["build-steps", "build-result", "build-start", "build-errors", "build-ir"]) $(id).replaceChildren();
+  for (const id of ["build-steps", "build-result", "build-start", "build-errors", "build-ir", "build-roadside"]) $(id).replaceChildren();
   $("build-progress").hidden = !build.job || !build.job.running;
   updateBuildButtons();
 }
@@ -103,8 +103,39 @@ build.select = async function (o, keepView = false) {
   $("build-meta").replaceChildren(el("div", { className: "muted", textContent: o.file }));
   updateBuildButtons();
   loadSidePreview(o);
+  renderRoadside(o);
   await loadBuilt(o, !keepView);
 };
+
+// what the build puts beside the road (Terrain, step 2): the kinds turned on, placed there or by the rules, the road's
+// material; a link to change them
+async function renderRoadside(o) {
+  const box = $("build-roadside");
+  box.replaceChildren();
+  let res;
+  try {
+    res = await api("looks");
+  } catch (e) {
+    return;
+  }
+  const r = res.stages[o.label];
+  if (state.stage !== o || state.stepNo !== STEP.build || !r) return;
+  const on = Object.values(ROADSIDE).filter((d) => r[d.key]);
+  const kind = (d) => Object.keys(ROADSIDE).find((k) => ROADSIDE[k] === d);
+  const names = on.map((d, i) => (i ? d.plural.toLowerCase() : d.plural));
+  const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
+  let text;
+  if (!on.length) text = "Nothing: no guardrails, parapets, ditches, walls or rockfaces.";
+  else if (!r.placed) text = `${list}: placed by the rules when it builds.`;
+  else text = `${on.map((d) => `${d.plural}: ${r.placed[kind(d)]}`).join(" · ")}, as placed in Terrain.`;
+  // the road's look per surface kind the stage has (each stretch drawn with its kind's)
+  const kinds = r.surfaces.length ? r.surfaces : Object.keys(r.road_look || {});
+  const lookOf = (k) => (r.road_look && r.road_look[k] ? (res.road_looks[r.road_look[k]] || {})[k] : null);
+  const look = kinds.length ? kinds.map((k) => `${kinds.length > 1 ? `${k}: ` : ""}${lookOf(k) ? lookOf(k)[1].split(":")[0] : "the builder's default"}`).join(" · ") : "the builder's default";
+  const go = el("button", { textContent: "See or change them in Terrain", title: "Terrain (Ctrl+2): the road's surfaces and look, and the guardrails, ditches and walls on the map" });
+  go.onclick = () => setStep(STEP.terrain);
+  box.replaceChildren(el("div", { textContent: text }), el("div", { className: "muted", textContent: `Road: ${look}` }), go);
+}
 
 async function loadBuilt(o, fit) {
   try {
@@ -630,12 +661,13 @@ function profileCursor(i) {
   if (!build.cursor) build.cursor = L.circleMarker(p, { radius: 7, color: "#fff", weight: 3, fillColor: "#111", fillOpacity: 1, interactive: false }).addTo(layer);
   else build.cursor.setLatLng(p);
 }
-new ResizeObserver(() => {
+function redrawProfile() {
   const pr = build.profile;
-  if ($("profile").hidden || !pr || !pr.v.built) return;
+  if ($("profile").hidden || document.body.classList.contains("no-profile") || !pr || !pr.v.built) return;
   if (state.stepNo === STEP.build && build.view && build.view.built) drawProfile(build.view);
-  else if (state.stepNo === STEP.route) drawProfile(pr.v, pr.layer);
-}).observe($("map-wrap"));
+  else if ([STEP.route, STEP.terrain].includes(state.stepNo)) drawProfile(pr.v, pr.layer);
+}
+new ResizeObserver(redrawProfile).observe($("map-wrap"));
 
 // --- running a build ---
 // what the build button does for a stage: "build" (nothing built yet), "update" (built, something changed since),
@@ -752,6 +784,7 @@ async function pollBuild() {
       fillAllLidar();
       loadFetchChecks();
     }
+    if (state.stepNo === STEP.terrain && state.stage) terrain.select(state.stage, true); // the line measured again
     build.sf = build.pc = build.hs = build.cv = null;
     if (state.stepNo === STEP.build && state.stage) await loadBuilt(state.stage, !build.view || !build.view.built);
     const then = build.whenDone; // e.g. Pacenotes' 3D, waiting for its Stage IR
@@ -797,7 +830,6 @@ window.addEventListener("pywebviewready", () => {
     };
   }
   $("build-stage").onclick = () => state.stage && startBuild([state.stage.label]);
-  $("pin-edit-top").onclick = () => togglePins();
   // Build all / Update all: the stages with something to do (all of them with Rebuild all steps)
   $("build-all").onclick = () =>
     startBuild(state.outlines.filter((o) => $("build-force").checked || buildNeed(o.label) !== "current").map((o) => o.label));
@@ -1364,8 +1396,6 @@ function togglePins(on) {
     drawPins(build.view);
   }
   updateTools();
-  $("pin-edit-top").classList.toggle("on", build.pinEdit);
-  $("pin-edit-top").textContent = build.pinEdit ? "Done drawing" : "Draw the line";
 }
 
 // only the vertices in view are shown: redraw them when the map moves

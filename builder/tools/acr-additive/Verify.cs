@@ -122,11 +122,16 @@ internal static class Verify
             if (s.Location.Surface is { } surface)
             {
                 var src = Newtonsoft.Json.Linq.JObject.Parse(Rows(van, DbTables[2])[MenuLocations.Surfaces[surface].variant]);
+                // fork extension: a mixed IR stage's SurfaceTypes is its own split (MenuSurfaces.cs), or the template's when the
+                // registry left it (MenuSurfaces.SelfCheck: the encoding did not match the game's own rows)
+                var split = MenuSurfaces.ExpectedSurfaceTypes(s.StageJson(irRoot));
                 foreach (var v in s.Variants)
                 {
                     var j = Newtonsoft.Json.Linq.JObject.Parse(vr[v.Row]);
-                    C(MenuLocations.VariantSurfaceFields.All(f => Newtonsoft.Json.Linq.JToken.DeepEquals(j[f], src[f])),
-                      $"  {v.Row}: {surface} surfaces / tyres as {MenuLocations.Surfaces[surface].variant} ({j["TireCompounds"]?["Row"]})");
+                    bool asSplit = split is not null && Newtonsoft.Json.Linq.JToken.DeepEquals(j["SurfaceTypes"], split);
+                    C(MenuLocations.VariantSurfaceFields.All(f => Newtonsoft.Json.Linq.JToken.DeepEquals(j[f], asSplit && f == "SurfaceTypes" ? split : src[f])),
+                      $"  {v.Row}: {surface} surfaces / tyres as {MenuLocations.Surfaces[surface].variant} ({j["TireCompounds"]?["Row"]})" +
+                      (asSplit ? $", split {j["SurfaceTypes"]?.ToString(Formatting.None)}" : split is not null ? ", split left out by the registry (the template's)" : ""));
                 }
             }
         }
@@ -229,8 +234,12 @@ internal static class Verify
         if (l.Surface is { } surface)
         {
             var src = Newtonsoft.Json.Linq.JObject.Parse(Rows(van, locationsTable)[MenuLocations.Surfaces[surface].location]);
-            C(Newtonsoft.Json.Linq.JToken.DeepEquals(loc["SurfaceTypesData"], src["SurfaceTypesData"]),
-              $"  location {l.Row}: SurfaceTypesData {surface} as {MenuLocations.Surfaces[surface].location}");
+            // fork extension: a location with a mixed IR stage carries its stages' split (MenuSurfaces.cs), fractions adding up to 1
+            var data = loc["SurfaceTypesData"] as Newtonsoft.Json.Linq.JArray;
+            bool split = data is { Count: > 1 } && Math.Abs(data.Sum(x => (double)x["Percentage"]!) - 1) < 0.02
+                         && data.All(x => (string?)x["SurfaceType"]?["Row"] is "Gravel" or "Tarmac" or "Snow");
+            C(Newtonsoft.Json.Linq.JToken.DeepEquals(loc["SurfaceTypesData"], src["SurfaceTypesData"]) || split,
+              $"  location {l.Row}: SurfaceTypesData {(split ? $"split {data!.ToString(Formatting.None)}" : $"{surface} as {MenuLocations.Surfaces[surface].location}")}");
         }
     }
 

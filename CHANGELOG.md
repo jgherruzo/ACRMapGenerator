@@ -7,9 +7,61 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-10
+
 ### Added
 
-- **5 · Install** in the app: Install stage / Install all build each stage's ACR mod from its Stage IR with the
+- Terrain's map shows the stage's side roads too (read only: they are edited in Route), with a box in its legend to
+  show or hide them.
+- Route: a stage's Place has **Suggest**: the villages at its start and finish (OpenStreetMap Nominatim), offered as
+  "Start – Finish" or either one, to pick from.
+- New project: the country is typed by its name (or its code) and picked from a list of the countries found, each
+  with its flag and its ISO code; no need to know the code.
+- Terrain's view switch has Route's pictures too: Canopy (where the scenery's trees come from), Stage IR, Surface
+  and Point cloud (to check the surface stretches against), besides Map, Terrain and 3D.
+- **Painted lines** (`[road_lines]`, on by default; Terrain's Painted lines): white lines on the `TarmacSmooth`
+  stretches, a continuous one along each edge (broken where a side road leaves) and, on a road 5 m wide or more, a
+  centre line, dashed (3.5 m every 12.5 m), solid through bends tighter than 150 m radius and 30 m either side.
+  Part of the terrain mesh (rows along each line in the road ribbon), surface code `RoadLine`, which drives as
+  tarmac and which the builder draws in a paint texture.
+- **Roadside** (`[roadside]`): stone **parapets** (pretiles) instead of guardrails above the sea (`parapets`,
+  `guardrail_sea`); **rockfaces**: where a steep cut is bare rock (the scenery step's) or steeper than 60 degrees, the
+  game's own boulders along its foot with box colliders instead of a masonry wall (`rockfaces`,
+  `rockface_min_slope_deg`); guardrails also on the outside of bends tighter than 80 m where the ground falls 1 m
+  (`guardrail_bend_radius_m`, `guardrail_bend_drop_m`); a gravel and dirt **strip** about 40 cm wide along the
+  road's edge on the verge (`edge_strip_m`, surface code `VergeEdge`). Parapets and rockfaces are new kinds in the
+  Terrain step (tick boxes, Add, the list and the map).
+- **Terrain: Advanced settings** (folded under the roadside list): the painted centre line (auto, dashed, solid,
+  none), its solid radius and least road width, the edge lines; guardrails on tight bends (radius, fall) and above the
+  sea; the bare-rock slope for rockfaces; the gravel strip's width; whether concrete ditches drive as tarmac. Each
+  into the stage file on Save (`[road_lines]`, `[roadside]`); Defaults takes them out of it.
+
+- **Trees and buildings from LiDAR** (`[scenery]`, off unless enabled; the app's Terrain step): the real trees and
+  buildings beside the road, found in a classified point cloud (tree tops, heights, crowns, kinds from the land
+  cover; building footprints as boxes as high as found), drawn with the game's own tree meshes and as buildings in
+  the Stage IR's objects. Only where the data is good enough (vegetation and building classes, 4 points/m² or
+  more; checked again on the points), today Catalonia, France and Estonia; elsewhere the app and the build say why
+  not. Drawn only within a chosen distance of the road (15-250 m) and never closer than 30 cm to the road's edge
+  (a tree too close is turned or made smaller, a building trimmed, else left out); at most 800 trees, or 10,000 when
+  the builder places the game's meshes by reference (its default; then also 30,000 grass clumps, 3,000 bushes and
+  5,000 stones instead of 9,000, 120 and 1,500, and Terrain's estimate of what they add is ~200 bytes each). New
+  providers: ICGC LiDAR Territorial 2021-2023 (point cloud) and Cobertes del Sòl 2024 (land cover, a new data
+  kind); IGN LiDAR HD and Maa- ja Ruumiamet state their classes. A Catalan stage now also reads the point cloud for
+  the road surface and centre line (the 1 km sheets are downloaded whole, about 350 MB each, and cached).
+  Buildings are drawn as the game's own houses (Monte Carlo, Greece, France, Wales, Livigno, Sweden; the best fit
+  of the palette's style, scaled to the piece), a grey box only where none fits. Ground cover (on by default with
+  `[scenery]`): grass on the verge and within 12 m of the road, bushes and stones as the game's own tufts, boxthorn
+  and rocks, drawn without a collider; bare rock found in the points is `GroundRock` ground with a rock texture.
+  Temperate and boreal palettes of the game's French, Welsh, Italian and Swedish trees.
+  Terrain shows what they cost (the LiDAR downloaded on this computer, about how much they add to the installed
+  stage) and deletes the LiDAR download with a button (what was found in it stays). The point cloud files are kept
+  once per project (`<project>/_lidar/`), shared by its stages: a 1 km sheet two stages pass near is downloaded once
+  (a stage's own cache from before is moved in at its next build).
+  LAZ point clouds (ICGC, Maa- ja Ruumiamet) are decompressed on all cores and only the fields read (a 400 MB ICGC
+  tile: 2.5 s instead of 21 s) and sorted on a grid before the exact distance to the road (2.7 s instead of 11.5 s);
+  a download cut short carries on where it stopped.
+
+- **6 · Install** in the app: Install stage / Install all build each stage's ACR mod from its Stage IR with the
   bundled builder (`gen-ir-spec.ps1`, `mods/additive/build.ps1`, `install-ir-stages.ps1`, in the background with
   their output in the log) and install it in the game's `~mods` next to the other stage mods; Uninstall stage /
   Uninstall all take stages out again, Check tells whether other stage mods changed since. Each stage shows not
@@ -21,12 +73,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   afternoon at the game's 15:59 by the local clock (the legal time there, summer time included, from tzdata). A stage
   installed with another sky shows as out of date. A gravel stage that is mostly `GravelFine` (the Greek stages'
   gravel) is drawn with their gravel road (Loutraki's), one that is mostly `GravelHard` with Wales' as before; the
-  Road look column of 5 · Install chooses it per stage (Auto, Wales gravel, Greek gravel), kept in the stage file's
-  `[install]`. The page also shows the menu's location (name, flag, surface) and each stage's name, length, surface
+  Road look column of 6 · Install shows the looks the stage's stretches are drawn with. The page also shows the menu's location (name, flag, surface) and each stage's name, length, surface
   and sky, and the selected stage's spec (the file the builder reads); specs in the builder's work folder without a
   built container (left from a build by hand) are left out of the install instead of failing it. A stage already
   installed whose Stage IR is gone (its project moved or deleted) stops Install and Uninstall before the builds, with
   what to do, instead of failing the install step at the end.
+- Installed stages have a service park at the start of the road: the game's own park of the location whose road the
+  stage is drawn with (Monte Carlo, Alsace, Greece, Wales or Sweden, by its road look; by its surface for Auto), on
+  a levelled gravel pad beside the first gate, so the car waits in a park before the session instead of on the bare
+  terrain. Stages installed before show as out of date.
 - The log has a Copy button: the whole log to the clipboard, to paste in an issue.
 - A Windows installer: a release (a pre-release too) gets `ACRMapGenerator-<version>-windows-x64-setup.exe`, built by
   CI (`.github/workflows/release.yml`, `packaging/acrmg.spec`, `packaging/acrmg.nsi`). No Python or uv needed. It needs
@@ -43,17 +98,138 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- The builder's work folder has no default any more (it was `builder\work` in the app's folder): 5 · Install asks for
+- Paths and codes in the monospace font; the top bar's texts level with its buttons; dialogs' fields and the
+  scrollbars dark with the dark theme (the scrollbars thin).
+- **A project bar** over the steps: New project, Open, Save and Export KML, the project's name and stages, and
+  "● unsaved" while there are edits to save. Save was only in Route's toolbar, though Terrain and Pacenotes make
+  edits too ([projects](docs/projects.md#in-the-app)).
+- On the map, finding a place sits at the top left, level with the view switch, the map's tools under it; + and −
+  sit under the layers button.
+- The elevation graph under the map shows in Terrain too, and can be hidden: G, or the map tools' graph button (Route,
+  Terrain, Build; in Pacenotes it folds the timeline). The choice is kept between runs.
+- The map's layers button and + / − start level with the left tools' first button.
+- The map's tool group names easier to read; Pacenotes' player no longer covers the map's attribution.
+- Pacenotes: with the surfaces shown (S, or the legend's tick), the road between the corners is in its surface's colour
+  (as in Route) and the timeline has a band of them along its bottom.
+- Pacenotes shows the start, finish and stop as Route does (its badges), and the stop on the timeline too.
+- Pacenotes' timeline names each surface short (TS, GF, GH, as the map's badges), the whole name on the mouse over:
+  changes close together no longer overlap.
+- The panels' long help (Terrain's surfaces and roadside, Pacenotes' calls) is one line, the rest on the mouse over (ⓘ).
+- The pacenotes' calls, Terrain's surfaces and its Placed list no longer scroll inside the panel: the panel scrolls.
+- Deleting the project's LiDAR download is in Settings (with its size), no longer in Terrain's trees and buildings.
+- Terrain: with trees and buildings ticked but not built yet, the panel says Build (5) places them (Show on the map
+  comes after).
+- Terrain: a roadside run picked in the Placed list (or a ditch on the map) glows on the map, whatever its kind.
+- Terrain has Route's Fetch buttons too: after editing the line (L) or the edges (W) there, Fetch measures it again
+  without going back to Route; the stage's roadside and views are read again after.
+- Terrain's view switch (Terrain, Canopy, Stage IR...) no longer stays greyed out after a Save or an Open.
+- The map asks again for a background tile that failed to load (up to 3 times), instead of leaving a grey square
+  until the map moves.
+- Terrain: adding a guardrail, ditch, wall, parapet or rockface by hand is in the map's tools (Roadside), each with a
+  picture of it on the mouse over; the panel's part is Roadside, its Generate is Auto-place, and the list of what is
+  placed folds.
+- Terrain: the roadside placed on the map is built whatever kinds are ticked; the ticks choose what Generate places,
+  and Generate replaces only those kinds' runs (the others', e.g. added by hand, stay). Was: a kind not ticked was
+  kept but not built, drawn dashed.
+- Terrain: adding beside the road, after the first click the run shows dashed on the side clicked, from there to the
+  mouse, before the second click puts it.
+- Route: the stage panel's Write stage file goes (Save keeps the edits, Build writes the stage file's route part);
+  Stage file preview stays, and opens and closes the preview. With the preview open, the view switch sits over the map's part, not under the preview.
+- Route, the location panel's Apply no longer saves: the name, description and author wait for Save like every
+  other edit (a new name still asks before it moves the location's folder, on Save).
+- The mouse over the stage's road on the map shows its place on the graph under the map (a line, the distance, the
+  height and grade), as the mouse on the graph shows it on the map: Route, Terrain, Pacenotes (the timeline), Build.
+- Fixed-width text in the app (paths, the log, the stage file) is in JetBrains Mono (bundled, SIL OFL 1.1).
+- **6 · Install**: each stage's row has its own Install (Update when out of date) and Remove; the steps' line keeps
+  Install all, Uninstall all and Check. What the builder needs is folded once everything is there.
+- Each step's buttons (Fetch, Build, Install) sit at the right of the steps' line instead of a line of their own,
+  so the map is taller; the hints that filled that line for Terrain and Pacenotes are in their panels already. Build's
+  Draw the line button there goes (the panel's and the map's L do the same).
+- Terrain edits the line (L) and the road's edges (W) too, as Route does, beside the guardrails, ditches and walls
+  that go along them; its map tools show those two. Done with the line, the stage's stretches are read again along it.
+  D measures there too, and Space held hides the roadside, the line and the edges.
+- Pacenotes' map takes B (the background) and D (measure: a click on the road or a call then adds a point instead of
+  opening its box), as Route's does.
+- Measuring (D): each D starts a new measure (it went on from the last one), a right-click takes the last point away
+  (as Backspace), and after Esc the status bar says that Esc again clears it.
+- **The log** is a panel over the status bar, shown with the Log button beside Settings (or Ctrl+`) and as tall as
+  dragged from its top edge (both kept); a dot on the button says there are new lines, in orange for a warning or an
+  error. It was at the foot of the side panel, which it shared with every step; 6 · Install has no side panel now.
+- **Terrain's changes wait for Save** (the roadside kinds and runs, painted lines, advanced settings, scenery), as
+  Route's and Pacenotes' do: they are kept in a draft beside the stage file (`<stage>.terrain.~draft.toml`), counted
+  in the unsaved mark, and Save puts them into the stage file. They went into it at once, so nothing showed them
+  unsaved. Fetch and Build save first, as before ([stage-format](docs/stage-format.md#roadside-optional-off-unless-enabled-prototype)).
+- **A road look per surface stretch** instead of one per stage: each stretch of `TarmacSmooth`, `GravelHard`,
+  `GravelFine` or `SnowSweden` can look like one of the game's own stages' roads (`[route] look`,
+  `[[route.surfaces]] look`; in the route file a word after the surface, `GravelHard wales`) while it drives as its
+  surface. Terrain's surface stretches and Route's surface placemarks have a look menu beside the surface's; the
+  stage-wide Road look is gone. The Stage IR's `surface_segments` carry each stretch's look and style, and the
+  builder draws each road triangle in its stretch's style. An older stage file's `[install] road_look` is moved into
+  the stretches when it is read (a single look such as `"greece"` meant gravel only)
+  ([stage-format](docs/stage-format.md#road-looks)).
+- **The road's shape**: the build follows a smooth curve through the line's vertices (centripetal Catmull-Rom, long
+  straights held straight) instead of the polygon between them, and drops a vertex where the line turns back on itself
+  (`core/curve.py`). The road's edges no longer take a tree's shadow in the imagery for the edge (the terrain's is kept
+  there), move from the imagery's to the terrain's gradually, and keep together: the width changes by at most 0.5 m in
+  20 m and the road's middle moves slowly, so a straight road has no S. On Perafort SS4 width changes of over 1 m in
+  10 m went from 11.8 % of the road to none. Build again to apply ([how-it-works](docs/how-it-works.md#the-line)).
+- **Road edges from the aerial imagery can be turned off** per stage (`[route] edges_from_imagery = false`; on by
+  default): then the edges are the terrain's (DTM) only. Imagery differs by region (on a French stage 40 % of the
+  image's edges looked like shadows, against 7-10 % on Perafort). The measured edges are the guide drawn by hand
+  from (Route, W) and the edges of a side not drawn.
+- The steps are Route, Terrain, Pacenotes, Menu, Build, Install (Ctrl+1 to Ctrl+6): Terrain comes right after Route,
+  so what is beside the road (trees, guardrails, ditches, walls) is settled before the calls are made (#100).
+- Roadside: a concrete-lined ditch drives as concrete (`DitchConcreteHard`, `PM_SurfaceTarmacSmooth`) instead of as
+  the verge's gravel; `[roadside] ditch_concrete_hard = false` keeps the old one.
+
+- The inside of a hairpin that climbs is one smooth surface: the road's height there blends the centre line's points
+  round the bend that are about as near, instead of taking the nearest one's, which jumped from one to the next and
+  left steps in the asphalt (thin triangles up to 50 degrees steep on the first stage; now none over 10). Straights
+  and gentle bends keep their height (within 1 cm).
+- The builder's work folder has no default any more (it was `builder\work` in the app's folder): 6 · Install asks for
   one, chosen in Settings (or `ACRXS_WORK`), on the game's drive and outside the app's folder. The app's folder is
   read only, and the Windows package's is replaced by the next version with everything in it.
 - A start narrower than 4.5 m (the road 30 m either side of the line; Wales' stages average 4.5 m) is an error in the
-  Build step's Start panel and marked "⚠ start" in 5 · Install, which asks before installing it: the game may not
+  Build step's Start panel and marked "⚠ start" in 6 · Install, which asks before installing it: the game may not
   start the stage (#90). It was a line in the build log only. Move the start, or widen the road's edges there.
-- Pacenotes: each change is saved as made, to the edits the build uses (`<stage>.pacenotes.json`); Save as keeps them
-  as a named version and Revert goes back to it. The step says "changed since <version>". A temporary file left by an
-  earlier version of the app is put in use by Save or by the next change.
+- Pacenotes: the changes wait for the project's Save, which puts them in use (`<stage>.pacenotes.json`) without
+  writing over the version they come from; Keep… (Keep as version, was Save as) keeps them as a named version, Load puts one
+  in use and Back (to version, was Revert) goes back to it, under a Versions heading in the panel. The step says
+  "changed since <version>".
 - Pacenote words reach the game (#88): the words said before a corner (Caution, Brake) and after it (OverCrest,
   KeepLeft, ...), and the calls without a corner, are in the game's pacenote table; the builder left them out.
+
+### Fixed
+
+- Windows: the command line stopped on a name with a letter the code page has not (e.g. `sources` on Czechia's
+  ČÚZK) when its output went to a file or a pipe. Text is UTF-8 now: the output, what the app reads from the
+  programs it runs, and the packaged programs (Python's UTF-8 mode) (#118).
+- A stage file from before this release with roadside runs placed and every kind ticked off (`enabled = false`):
+  Terrain showed the runs but the build left them out. Placed runs are built now, as Terrain shows them.
+- Road edges drawn by hand (Route, W) in a tight hairpin: a cross-section of the line also crosses the edge drawn
+  along the hairpin's other leg, and that one was sometimes taken, so the road's width jumped from 2 m to 13 m and
+  back (the road mesh reached over to the other leg; guardrails and ditches zigzagged across). Each cross-section
+  now takes the nearest crossing.
+- Terrain, from the review of #87 (#100):
+  - Changing the painted lines (`[road_lines]`) makes the Stage IR out of date, and so does a change of
+    `export/road_lines.py`, `process/scenery.py` or `process/junctions.py`: Build did not rebuild it.
+  - A placed run's ends land on the centre line samples they were placed at: written with 7 decimals, an end came
+    back just short of its sample about half the time and left it out of the run.
+  - A stage file that does not read shows its error in Terrain; the other stages keep working (before, none showed).
+  - Generate places only the kinds ticked, and is off while none is: on a stage without `[roadside]` it placed every
+    kind while the app showed them off.
+  - Generate, the build and the package fall back to the same road width for a centre line without measured edges
+    (half the stage's `road_width`; Generate used 3 m).
+  - `docs/stage-format.md`: a concrete ditch drives as concrete; the caps on trees, grass, bushes and stones when the
+    builder places the game's meshes by reference.
+- Terrain's choices write the stage file one at a time: one made while the other was
+  being written could be lost.
+- The terrain mesh takes the road's surface, verge profile and verge look from the nearest centre line vertex, not
+  the next one: a change of surface came up to a vertex early.
+- Trees and buildings: the ICGC's model key points (class 8) are ground, and its overlap points (12) and own classes
+  (75-77) no longer count as something above the ground. On Perafort SS1 the ground has 70 % more points, and the
+  overlap points (a third of those read) no longer thin the vegetation's share of what stands on it (1164 trees
+  instead of 1179, the same 54 buildings).
 
 ## [0.6.0] - 2026-12-07
 
@@ -77,13 +253,49 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   coordinates, and only the window needed is read from each file. Its open data licence: the credit names the day of
   Fetch.
 - Estonia's classified point cloud (#38) for the road surface: each 1 km sheet the road comes near is downloaded
-  whole (LAZ with no index, 25-50 MB a sheet, about 440 MB for a 7.7 km stage; kept in the stage's cache), and the
+  whole (LAZ with no index, 25-50 MB a sheet, about 440 MB for a 7.7 km stage; kept in the project's cache), and the
   points near the road read from it. The Point cloud view shows the whole of the sheets downloaded.
 - Catalonia (#70, #38): the ICGC's LiDAR terrain model (third coverage, 2021-2023, 50 cm) for terrain where Copernicus
   served: one COG for all of Catalonia per resolution (50 cm, 1 m, 5 m), read where the stage is from the coarsest
   that is as fine as the grid asked for. The ground under the trees, not their tops. CC BY 4.0. Its border
   (ES-CT) is Natural Earth's four Catalan provinces joined: scripts/make_borders.py joins the states of a region
   Natural Earth draws as several.
+- Ditches lined with concrete (light grey) or gravel (brownish) in the game, shallower and gentler (about 12 cm,
+  sides of about 15 degrees), their size following the real terrain: bigger along a higher cut and a steeper road,
+  smaller along a low one. In Terrain a ditch clicked on the map or in the list shows its depth (by the terrain, or one of
+  its own, 5-50 cm) and its lining (concrete, gravel or the stage's), each change into the stage file at once
+  (`depth_m`, `finish` on its run; `[roadside] ditch_finish`, concrete by default). The map draws each ditch in its
+  lining's colour.
+- Roadside furniture (prototype, off unless the stage file has `[roadside] enabled = true`): ditches, guardrails and
+  retaining walls placed by rules from the terrain model beside the road. A cut gets a ditch carved into the verge,
+  a drop or a bridge a steel guardrail on a level shoulder, a steep cut a stone wall; side-road mouths are left open.
+  The ditches are shallow (about 20 cm) and rounded, leave the road on a gentle curve, wander in depth and width
+  along the road and fade in and out at their ends. A wall's top is one even line along it (no steps from piece to
+  piece), at least 60 cm above the road also where its foot is lower. The guardrails' ends slope down into the
+  ground, and the builder draws them with the game's own guardrail mesh and material. The guardrails and walls go
+  in the stage IR's `objects` with box colliders. `roadside.geojson` beside the IR shows what was placed. Plausible,
+  not surveyed; in towns the rules can still place a ditch or a wall where there is a pavement.
+- Tarmac stages are drawn with Monte Carlo's asphalt (cracks, tyre marks; a neutral grey like the asphalt in the
+  Catalan orthophotos) instead of the flatter Alsace asphalt.
+- The Terrain step on the map: Generate places a stage's guardrails, ditches and walls by the rules and writes
+  where they go into the stage file (`[roadside] runs`: kind, side, ends as lon/lat on the road); they show beside
+  the road, an end dragged along it moves one, Add puts a new one (two clicks), right-click removes one, Ctrl+Z
+  undoes. The build puts them exactly there (a ditch's depth and a wall's height still from the terrain); without
+  `runs` it places them by the rules as before. Under them the map, the LiDAR terrain shaded (the cuts, banks and
+  drops they go by) or the last build in 3D; Build's panel says what goes beside the road, with a way back to Terrain.
+- The app's new Terrain step (4; Build is now 5, Install 6, Ctrl+1–6): per stage the road's look in the game per
+  surface kind it has (asphalt: Monte Carlo, Alsace light or dark, Greece; gravel: Wales, Elatia, Greece's Loutraki;
+  snow: Vargåsen, not yet seen in game), and whether the build adds guardrails, ditches and walls. Saved into the stage
+  file at once (`road_look = { Tarmac = ..., Gravel = ... }` in `[install]`, the same values as Install's Road look;
+  `[roadside]`), or with it when the stage has none yet; the next build and install use them. Each stretch of the
+  road is drawn with its surface kind's look (a kind left on auto: the builder's own for it) and drives on its own
+  surface; where the surface changes the new one starts as round patches with smooth edges that grow and merge over
+  about 30 m, instead of a straight cut. The game's menu shows a mixed stage's real split (e.g. Tarmac 66 %, Gravel
+  34 %) and each sector's surface, instead of 100 % of its main surface.
+- Terrain's Road surfaces: the stretches of the route's surfaces, listed and drawn on the map in their colours. Detect
+  suggests them from OSM's surface tags; then each stretch's surface is picked in the list, a change is dragged along
+  the road, added (Add a change, then a click on the road) or removed (right-click), Ctrl+Z undoes. They are the
+  route's surface placemarks, as Route's (one source): Save keeps them, Build writes them into the stage file.
 
 ### Changed
 

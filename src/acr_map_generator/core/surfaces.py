@@ -62,7 +62,26 @@ SURFACES: dict[str, SurfaceInfo] = {n: SurfaceInfo(n, cat, call, code) for n, ca
 SURFACE_NAMES: tuple[str, ...] = tuple(SURFACES)
 
 # Collision materials besides the road (export/terrain_mesh.py): IR code and ACR physical material
-OTHER_MESH_MATERIALS = {"verge": ("DB0+", "PM_SurfaceGravelHard"), "terrain": ("GRS+", "PM_SurfaceGrass")}
+# (the lined ditches of export/roadside.py drive as the verge; their own codes let the builder draw them with their
+# lining's texture: [textured] ground_looks in its visuals.toml)
+OTHER_MESH_MATERIALS = {
+    "verge": ("DB0+", "PM_SurfaceGravelHard"),
+    "terrain": ("GRS+", "PM_SurfaceGrass"),
+    "ditch_concrete": ("DitchConcrete", "PM_SurfaceGravelHard"),
+    "ditch_gravel": ("DitchGravel", "PM_SurfaceGravelHard"),
+    # a concrete-lined ditch that drives as what it is: hard and smooth ([roadside] ditch_concrete_hard), drawn as the
+    # concrete lining (the builder's ground_look_DitchConcreteHard)
+    "ditch_concrete_hard": ("DitchConcreteHard", "PM_SurfaceTarmacSmooth"),
+    # bare rock the scenery step found in the point cloud (process/scenery.py rock_lookup; export/stage_ir.py moves the
+    # terrain's triangles on it here): drawn by the builder with a rock texture ([textured] ground_look_GroundRock in its
+    # visuals.toml), drives as rock
+    "ground_rock": ("GroundRock", "PM_SurfaceRock"),
+    # the strip of gravel and dirt at the road's edge ([roadside] edge_strip_m: export/terrain_mesh.py verge_edge),
+    # drawn as gravel (the builder's ground_look_VergeEdge)
+    "verge_edge": ("VergeEdge", "PM_SurfaceGravelHard"),
+    # the painted lines on a tarmac road ([road_lines]: export/road_lines.py), drawn as paint (ground_look_RoadLine)
+    "road_line": ("RoadLine", "PM_SurfaceTarmacSmooth"),
+}
 
 
 def mesh_codes() -> dict[str, str]:
@@ -78,3 +97,46 @@ def code_materials() -> dict[str, str]:
     out.update({code: pm for code, pm in OTHER_MESH_MATERIALS.values()})
     out.setdefault("ROK+", "PM_SurfaceRock")
     return out
+
+
+# The road's looks: the game stage whose road a stretch is drawn with, per surface kind (the ACR menu category: Tarmac,
+# Gravel, Snow): the builder's style ([textured.<style>] in builder/config/visuals.toml) and what it looks like. Each
+# surface stretch of a road surface (LOOK_SURFACES) picks one, as a word of its placemark's name ("GravelHard wales")
+# and in the stage file ([route] look, [[route.surfaces]] look); none: its kind's own (ROAD_AUTO). The physics stays the
+# surface's: a stretch can look like one stage and drive like another.
+ROAD_LOOKS: dict[str, dict[str, tuple[str, str]]] = {
+    "montecarlo": {"Tarmac": ("tarmac_montecarlo", "Monte Carlo: grey, worn, cracks and tyre marks")},
+    "alsace": {"Tarmac": ("tarmac_alsace", "Alsace: light grey, smooth")},
+    "alsace_dark": {"Tarmac": ("tarmac_alsace_dark", "Alsace dark: newer, cracks and tyre marks")},
+    "greece": {
+        "Tarmac": ("tarmac_greece", "Greece (Elatia): warm grey, rough, patches"),
+        "Gravel": ("gravel_fine", "Greece (Loutraki): light, loose gravel"),
+    },
+    "wales": {"Gravel": ("gravel_hard", "Wales (Hafren): dark, wet gravel")},
+    "elatia": {"Gravel": ("gravel_elatia", "Elatia: light, dry gravel")},
+    "vargasen": {"Snow": ("snow_vargasen", "Sweden (Vargåsen): packed snow and ice")},
+}
+ROAD_AUTO = {  # the builder's own road per surface kind (no look chosen)
+    "Tarmac": "Monte Carlo",
+    "Gravel": "Wales, or Greece (Loutraki) for a stage that is mostly GravelFine",
+    "Snow": "Wales' gravel",
+}
+CATEGORIES: tuple[str, ...] = ("Tarmac", "Gravel", "Snow")
+# the surfaces a road is made of, which take a look; the others (Concrete, Cobblestones, Rock, Sand, grass, deep snow,
+# ice: short stretches) are drawn with their kind's look around them
+LOOK_SURFACES: tuple[str, ...] = ("TarmacSmooth", "GravelHard", "GravelFine", "SnowSweden")
+
+
+def looks_for(surface: str) -> list[str]:
+    """The looks a stretch of this surface can take (ROAD_LOOKS of its kind); [] for one that takes none."""
+    if surface not in LOOK_SURFACES:
+        return []
+    kind = SURFACES[surface].category
+    return [k for k, by in ROAD_LOOKS.items() if kind in by]
+
+
+def look_style(surface: str, look: str | None) -> str | None:
+    """The builder's style for a stretch (its look's, for its surface's kind), None: its kind's own."""
+    if not look or look not in looks_for(surface):
+        return None
+    return ROAD_LOOKS[look][SURFACES[surface].category][0]

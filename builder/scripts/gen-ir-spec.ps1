@@ -35,8 +35,13 @@ param(
     [string]$LogoColors = '#1F3A93,#FFFFFF',    # generated plate: "<plate>,<stripe>,..."
     [string]$SkySection,                        # config/sky.toml section (default: the sun of the IR's start, coordinates.start_geo)
     [Nullable[double]]$SkyTimeZone,             # that sun's UTC offset in force there on its date (default: the longitude's hour)
-    [string]$VisualStyle,                       # config/visuals.toml [textured.<style>]: gravel_hard (Hafren), gravel_fine (Loutraki), ... (default: gravel_fine for a mostly GravelFine gravel stage, else by surface)
+    [string]$VisualStyle,                       # config/visuals.toml [textured.<style>]: tarmac_montecarlo, tarmac_alsace, tarmac_alsace_dark, tarmac_greece, gravel_hard (Hafren), gravel_fine (Loutraki), gravel_elatia, snow_vargasen (default: gravel_fine for a mostly GravelFine gravel stage, else by surface)
+    [string]$VisualStyles,                      # fork extension: a look per surface kind for a mixed road, "Gravel=gravel_elatia,Tarmac=tarmac_alsace_dark" (the spec's VisualStyles; stage-build --visuals-road-styles): each kind's stretches drawn in its style, the rest in VisualStyle's; a Stage IR whose surface_segments carry a style (a look per stretch) is drawn by those instead, these only for the stretches without one
     [double]$GroundOffset = 0,
+    # fork extension: the service park beside the start of the road: a vanilla /Game/Levels/<Loc>ServicePark level (WalesServicePark,
+    # AlsaceServicePark, GreeceServicePark, MonteCarloServicePark, SwedenServicePark), or 'none'
+    # (default: the park of the road look's location, else of the surface's)
+    [string]$ServicePark,
     [switch]$NoMenuImages
 )
 $ErrorActionPreference = 'Stop'
@@ -133,6 +138,19 @@ if (-not $VisualStyle -and $Surface -eq 'Gravel') {
     if ($main -eq 'GravelFine') { $VisualStyle = 'gravel_fine' }
 }
 
+# --- service park (fork extension): the one of the location whose road the stage is drawn with ---
+if (-not $ServicePark) {
+    $ServicePark = switch -Regex ($VisualStyle) {
+        '^tarmac_montecarlo$' { 'MonteCarloServicePark' }
+        '^tarmac_alsace' { 'AlsaceServicePark' }
+        '^(tarmac_greece|gravel_fine|gravel_elatia)$' { 'GreeceServicePark' }
+        '^gravel_hard$' { 'WalesServicePark' }
+        '^snow_' { 'SwedenServicePark' }
+        default { @{ Tarmac = 'MonteCarloServicePark'; Gravel = 'WalesServicePark'; Snow = 'SwedenServicePark' }[$Surface] }
+    }
+}
+if ($ServicePark -ne 'none' -and $ServicePark -notmatch '^[A-Za-z]+ServicePark$') { throw "-ServicePark must be a <Location>ServicePark level or none: $ServicePark" }
+
 if (-not $Description) {
     $attr = @($irJson.sources.attribution | ? { $_ })
     $Description = if ($attr) { "$locFull. Built from $($attr -join ', ')." } else { "$locFull." }
@@ -184,7 +202,9 @@ elseif ($irJson.coordinates.start_geo) {
     }
 }
 if ($VisualStyle) { $spec.VisualStyle = $VisualStyle }
+if ($VisualStyles) { $spec.VisualStyles = $VisualStyles }   # fork extension
 if ($GroundOffset -ne 0) { $spec.GroundOffset = $GroundOffset }
+if ($ServicePark -ne 'none') { $spec.ServicePark = $ServicePark }
 # IR elevations are absolute (metres above sea level), so the menu's min / max / start elevation need no offset
 if (-not $NoMenuImages) { $spec.Menu = [ordered]@{ Images = $true; ElevationOffset = 0 } }
 

@@ -69,6 +69,9 @@ internal static class StageBuild
         public double[] CollisionMin = [], CollisionMax = [];
         public long CollisionTriangles;
         public string Dir = "";
+        /// fork extension: an IR from another producer (stage-build --ir-producer 1, which build.ps1 passes for a spec with
+        /// IrDir; kept in the report's options for stage-check): the rules for such IRs only, so DR2 stages build as before
+        public bool FromProducer;
 
         public static Ir Load(string dir)
         {
@@ -112,6 +115,7 @@ internal static class StageBuild
     public static int Run(Options o)
     {
         var ir = Ir.Load(Need(o, "ir"));
+        ir.FromProducer = o.Named.GetValueOrDefault("ir-producer") is "1" or "true";   // fork extension
         var legacy = Need(o, "legacy");
         var outRoot = o.Out ?? throw new ArgumentException("--out <dir> is required");
         var reportPath = o.Named.GetValueOrDefault("report") ?? Path.Combine(outRoot, "stage-report.json");
@@ -145,6 +149,7 @@ internal static class StageBuild
             ["visuals"] = o.Named.GetValueOrDefault("visuals"), ["ground_offset_m"] = groundOffset,
             ["additive"] = additive, ["package_root"] = packageRoot, ["bounds"] = bounds, ["bounds_margin_m"] = bounds ? boundsMargin : null,
         };
+        if (ir.FromProducer) report["options"]!["ir_producer"] = true;   // fork extension
         if (o.Named.ContainsKey("visuals"))
         {
             var vo = Visuals.Options.From(o.Named);
@@ -161,6 +166,7 @@ internal static class StageBuild
             if (vo.GroundLod) report["options"]!["visuals_ground_lod"] = true;
             if (vo.GroundBake is not null) report["options"]!["visuals_ground_bake"] = vo.GroundBake;
             if (vo.Style is not null) report["options"]!["visuals_style"] = vo.Style;
+            if (vo.RoadStyles is not null) report["options"]!["visuals_road_styles"] = vo.RoadStyles;   // fork extension (RoadLooks)
         }
         var road = Road(ir, pl);
 
@@ -175,9 +181,12 @@ internal static class StageBuild
         report["surface_registry"] = new JsonObject { ["registered"] = registry.Count, ["remapped"] = remap };
         if (remap.Count > 0) Console.WriteLine($"surfaces: remapped unregistered {string.Join(", ", remap.Select(kv => kv.Key))} -> {groundFallback}");
 
-        int hostColliders = BuildBaked(ir, pl, legacy, outRoot, report, objectsCfg is null ? null : Toml.Load(objectsCfg), road, registry, out var objectShapes);
+        // fork extension (spec ServicePark): the location's own park level streamed in beside the start of the road (ServicePark.cs); its pad is
+        // flattened in the cell's visuals, so the plan comes first
+        var park = o.Named.GetValueOrDefault("service-park") is { } parkLevel ? ServicePark.MakePlan(o, ir, pl, parkLevel) : null;
+        int hostColliders = BuildBaked(ir, pl, legacy, outRoot, report, objectsCfg is null ? null : Toml.Load(objectsCfg), road, registry, out var objectShapes, park?.Pad);
         report["host_collider_count"] = hostColliders;
-        var cellInfo = BuildCell(o, ir, pl, legacy, outRoot, report, respawnMode, road, objectShapes, packageRoot);
+        var cellInfo = BuildCell(o, ir, pl, legacy, outRoot, report, respawnMode, road, objectShapes, packageRoot, park?.Pad);
         BuildTables(o, ir, legacy, outRoot, keepPacenotes, additive, report, pacenoteMap is null ? null : Toml.Load(pacenoteMap), cellInfo);
         if (o.Named.GetValueOrDefault("scenery") is { } sceneryCfg)
         {
@@ -202,6 +211,11 @@ internal static class StageBuild
         }
         if (bounds)
             report["bounds"] = Bounds.Build(legacy, outRoot, pl.World!, o);
+        if (park is not null)
+        {
+            report["options"]!["service_park"] = park.Park;
+            report["service_park"] = ServicePark.Build(o, legacy, outRoot, park, Need(o, "service-park-legacy"));
+        }
 
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(reportPath))!);
         File.WriteAllText(reportPath, report.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
@@ -215,7 +229,7 @@ internal static class StageBuild
     {
         var cfg = Toml.Load(objCfg);
         var surf = new SurfaceGrid(Path.Combine(ir.Dir, "collision.glb"), pl);
-        return new RoadProbe(Road(ir, pl), surf, cfg, RoadSurfaces.For(cfg.Arr("road", "surfaces"), surf, ir.Centre.Select(pl.ToUe).ToList()));
+        return new RoadProbe(Road(ir, pl), surf, cfg, RoadSurfaces.For(cfg.Arr("road", "surfaces"), surf, ir.Centre.Select(pl.ToUe).ToList(), underLine: ir.FromProducer));   // fork extension: underLine
     }
 
     internal static RoadCorridor Road(Ir ir, Placement pl) =>
@@ -328,7 +342,7 @@ internal static class StageBuild
     }
 
     static int BuildBaked(Ir ir, Placement pl, string legacy, string outRoot, JsonObject report, Toml? objectsCfg, RoadCorridor road,
-                          HashSet<string> registry, out ObjectColliders.Result? objectShapes)
+                          HashSet<string> registry, out ObjectColliders.Result? objectShapes, ServicePark.Pad? pad = null)
     {
         var path = HostPaths.Resolve(legacy, HostPaths.Baked);
         var pkg = new LegacyPackage(path);
@@ -380,7 +394,8 @@ internal static class StageBuild
         // DR2 collision, chunked by material and XZ grid
         var glb = new Glb(Path.Combine(ir.Dir, "collision.glb"));
         var chunks = new Dictionary<(string, int, int), List<Chunk>>();
-        long kept = 0, cropped = 0;
+        long kept = 0, cropped = 0, padMoved = 0;
+        double padCut = 0, padFill = 0;
         foreach (var prim in glb.Primitives())
         {
             if (!ir.Materials.ContainsKey(prim.Material)) throw new InvalidDataException($"collision material {prim.Material} not in stage.json");
@@ -389,7 +404,14 @@ internal static class StageBuild
             for (int i = 0; i < nv; i++)
             {
                 var p = pl.ToPhysics(prim.Positions[i * 3], prim.Positions[i * 3 + 1], prim.Positions[i * 3 + 2]);
-                pv[i] = new Vector3((float)p.X, (float)p.Y, (float)p.Z);
+                double y = p.Y;
+                if (pad is not null)
+                {
+                    // fork extension: the service park's pad, as in the visible ground (UE metres: x = phys x, y = phys z, up = phys y)
+                    y = pad.Height(p.X, p.Z, p.Y);
+                    if (Math.Abs(y - p.Y) > 1e-4) { padMoved++; padCut = Math.Max(padCut, p.Y - y); padFill = Math.Max(padFill, y - p.Y); }
+                }
+                pv[i] = new Vector3((float)p.X, (float)y, (float)p.Z);
             }
             for (int t = 0; t + 2 < prim.Indices.Length; t += 3)
             {
@@ -412,6 +434,11 @@ internal static class StageBuild
         }
         var all = chunks.OrderBy(kv => kv.Key).SelectMany(kv => kv.Value).Where(c => c.I.Count > 0).ToList();
         Console.WriteLine($"DR2 collision: {kept} triangles kept, {cropped} cropped outside the physics bounds, {all.Count} chunks");
+        if (pad is not null)
+        {
+            r["service_park_pad"] = $"{padMoved} vertices moved to the pad (cut up to {F(padCut)} m, fill up to {F(padFill)} m)";
+            Console.WriteLine($"service park pad in the collision: {r["service_park_pad"]}");
+        }
         int groundChunks = all.Count;
 
         // DR2 objects: simple shapes -> new simple entries; cones -> small mesh colliders appended after the ground
@@ -420,7 +447,8 @@ internal static class StageBuild
         if (objectsCfg is not null)
         {
             var surfaces = new SurfaceGrid(Path.Combine(ir.Dir, "collision.glb"), pl);
-            objs = ObjectColliders.Build(Path.Combine(ir.Dir, "stage.json"), pl, objectsCfg, road, InPhysicsBounds, surfaces, ir.Centre.Select(pl.ToUe).ToList());
+            objs = ObjectColliders.Build(Path.Combine(ir.Dir, "stage.json"), pl, objectsCfg, road, InPhysicsBounds, surfaces, ir.Centre.Select(pl.ToUe).ToList(),
+                                        underLine: ir.FromProducer);   // fork extension: underLine
             var objRemap = new JsonObject();
             foreach (var s in objs.Kept.Where(s => !registry.Contains(ObjPrefix + s.Material)))
             {
@@ -598,7 +626,7 @@ internal static class StageBuild
     }
 
     static CellInfo BuildCell(Options o, Ir ir, Placement pl, string legacy, string outRoot, JsonObject report, string respawnMode, RoadCorridor road,
-                              ObjectColliders.Result? objectShapes, string? packageRoot = null)
+                              ObjectColliders.Result? objectShapes, string? packageRoot = null, ServicePark.Pad? pad = null)
     {
         var path = HostPaths.Resolve(legacy, HostPaths.Cell);
         var cell = new LegacyPackage(path);
@@ -742,7 +770,7 @@ internal static class StageBuild
             var vcfg = vopt.LoadConfig(visualsCfg);
             // texture / MIC writer: DR2 textures, or (IR stages) the ground-bake tiles alone
             var dr2 = vopt.Dr2 || vopt.GroundBake is not null ? new Dr2Materials(vcfg, ir.Dir, legacy, outRoot, packageRoot) : null;
-            r["visuals"] = Visuals.Build(cell, ir, pl, vcfg, vopt, objectShapes, InPhysicsBounds, dr2);
+            r["visuals"] = Visuals.Build(cell, ir, pl, vcfg, vopt, objectShapes, InPhysicsBounds, dr2, () => Program.Open(o), pad);   // fork extension: the game files for acr_render meshes
         }
         r["actors"] = actors;
         r["dr2_centre_length_m"] = newLine.Length / 100;
@@ -885,6 +913,7 @@ internal static class StageBuild
     {
         var ir = Ir.Load(Need(o, "ir"));
         var report = JsonNode.Parse(File.ReadAllText(Need(o, "report")))!;
+        ir.FromProducer = report["options"]?["ir_producer"]?.GetValue<bool>() == true;   // fork extension
         var p = report["placement"]!;
         var pl = new Placement(p["theta_deg"]!.GetValue<double>(), p["cx"]!.GetValue<double>(), p["cz"]!.GetValue<double>(),
             p["tx"]!.GetValue<double>(), p["tz"]!.GetValue<double>(), p["dy"]!.GetValue<double>(), p["slack_m"]!.GetValue<double>(),
@@ -931,6 +960,10 @@ internal static class StageBuild
                 ? NewProbe(ir, pl, objCfg) : null;
             failures += Visuals.Check(new LegacyPackage(HostPaths.Resolve(root, HostPaths.Cell)), ir, pl, opt.LoadConfig(visualsCfg), opt, w,
                                       report["cell"]?["visuals"], probe, root, report["options"]?["package_root"]?.GetValue<string>());
+            // fork extension: game meshes placed by reference ([objects] game_mesh_by_reference; reads the meshes' LOD0 from the game)
+            if (report["cell"]?["visuals"]?["objects"]?["by_reference"] is JsonObject byRef && byRef["component_list"] is not null)
+                failures += GameMeshInstances.Check(new LegacyPackage(HostPaths.Resolve(root, HostPaths.Cell)), ir, pl, opt.LoadConfig(visualsCfg), probe, byRef,
+                                                    InPhysicsBounds, () => Program.Open(new Options()), w);
         }
 
         if (report["options"]?["scenery"]?.GetValue<string>() is { } sceneryCfg)
@@ -960,7 +993,7 @@ internal static class StageBuild
         {
             var cfg = Toml.Load(report["options"]!["objects"]!.GetValue<string>());
             var surf = new SurfaceGrid(Path.Combine(ir.Dir, "collision.glb"), pl);
-            var roadSurf = RoadSurfaces.For(cfg.Arr("road", "surfaces"), surf, ir.Centre.Select(pl.ToUe).ToList());
+            var roadSurf = RoadSurfaces.For(cfg.Arr("road", "surfaces"), surf, ir.Centre.Select(pl.ToUe).ToList(), underLine: ir.FromProducer);   // fork extension: underLine
             failures += CheckObjects(data, simpleStart, mapStart, simple, addedNode.GetValue<int>(), road,
                                      (x, y) => surf.At(x / 100, y / 100) is { } s && roadSurf.Contains(s), w);
         }

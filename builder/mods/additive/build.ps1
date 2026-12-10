@@ -136,15 +136,23 @@ function Build-PortedStage($s, [string]$legacy, [string]$vanillaGame, [string]$a
         if ($irJson.objects) { $sbArgs += @('--objects', (Join-Path $root 'config\object-collision.toml')) }
         # without --pacenote-map stage-build empties the host pace note table, reading it from a mods-free game (--game)
         if ($irJson.pacenotes -and @($irJson.pacenotes.tokens).Count) { $sbArgs += $pacenoteArgs }
+        # fork extension: the rules for IRs from other producers (stage-build Ir.FromProducer), not DR2 stages'
+        $sbArgs += @('--ir-producer', '1')
         $sbArgs += @('--game', $vanillaGame, '--respawn', 'relay',
             '--scenery', (Join-Path $root 'config\scenery.toml'), '--scenery-actor-hidden', '1',
             '--visuals', (Join-Path $root 'config\visuals.toml'), '--visuals-host', 'start', '--visuals-retarget', '1',
             '--visuals-vegetation', 'none', '--visuals-textured', '1', '--visuals-terrain-uv', 'box')
         if (Test-Path (Join-Path $ir 'render\vista.glb')) { $sbArgs += @('--visuals-vista', '1') }
+        # fork extension: the spec's ServicePark (a vanilla /Game/Levels/<Loc>ServicePark level, gen-ir-spec.ps1): streamed in beside the
+        # start of the road on a flattened pad (docs/ir-stages.md)
+        if ($s.ServicePark) { $sbArgs += @('--service-park', $s.ServicePark, '--service-park-legacy', $legacy) }
         # road look: the spec's VisualStyle (gen-ir-spec.ps1: gravel_fine for a mostly GravelFine stage), else by the menu
         # surface: [textured.<style>] in config/visuals.toml (e.g. Tarmac -> Alsace asphalt, gravel_fine -> Loutraki gravel)
         if ($s.VisualStyle) { $sbArgs += @('--visuals-style', ([string]$s.VisualStyle).ToLowerInvariant()) }
         elseif ($s.Location -and $s.Location.Surface) { $sbArgs += @('--visuals-style', $s.Location.Surface.ToLowerInvariant()) }
+        # fork extension: a mixed road, each surface kind's stretches in its own look (RoadLooks.cs); a Stage IR with a style
+        # per stretch (surface_segments) is drawn by those, this only for the stretches without one
+        if ($s.VisualStyles) { $sbArgs += @('--visuals-road-styles', [string]$s.VisualStyles) }
         # sky: the spec's SkySection when given; else its own Sky (the stage's place, gen-ir-spec.ps1) as a [stage]
         # section added to a copy of config/sky.toml (its [host] locates the values); else the host sky as shipped
         if ($s.SkySection) { $sbArgs += @('--sky', (Join-Path $root 'config\sky.toml'), '--sky-section', $s.SkySection) }
@@ -188,6 +196,10 @@ function Build-PortedStage($s, [string]$legacy, [string]$vanillaGame, [string]$a
     $relArgs = @('relocate', '--legacy', $overlay, '--out', $outMod)
     foreach ($p in $s.Clone.Packages.PSObject.Properties) { $relArgs += @('--map', "$($p.Name)=$($p.Value)") }
     foreach ($p in $s.Clone.Objects.PSObject.Properties) { $relArgs += @('--object', "$($p.Name)=$($p.Value)") }
+    if ($irMode -and $s.ServicePark) {
+        # fork extension: the park level copy written by stage-build (terrain tile hidden) becomes the stage's own package
+        $relArgs += @('--map', "/Game/Levels/$($s.ServicePark)=$packageRoot/${id}ServicePark", '--object', "$($s.ServicePark)=${id}ServicePark")
+    }
     Run $additiveTool @relArgs
     # the overlay (full Hafren tree + stage-build output) is only relocate's input: drop it now, before the heavy retoc step
     if (-not $KeepTemp) { Remove-Item -Recurse -Force $overlay -ErrorAction SilentlyContinue }
@@ -240,6 +252,8 @@ if (@($specs | ? { $_.Location.Template -and ($_.Location.TileArt -or $_.Locatio
     $filters += @('Data/UITextures/Tracks/T_WalesRally', 'Data/UITextures/Tracks/T_RallyWales')
 }
 foreach ($s in $specs) {
+    # fork extension: the service park level of an IR spec, for stage-build's copy
+    if ($s.IrDir -and $s.ServicePark) { $filters += "Levels/$($s.ServicePark)" }
     if (-not $s.Clone -or -not $s.Clone.Packages) { continue }
     foreach ($p in $s.Clone.Packages.PSObject.Properties.Name) { $filters += $p.Substring('/Game/'.Length) }
 }

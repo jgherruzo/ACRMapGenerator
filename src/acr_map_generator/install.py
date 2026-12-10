@@ -1,4 +1,4 @@
-"""Install (the app's step 5): build the ACR mod from the stages' Stage IRs with the bundled builder (builder/, ACR
+"""Install (the app's step 6): build the ACR mod from the stages' Stage IRs with the bundled builder (builder/, ACR
 Extra Stages) and install it into the game, next to the other stage mods. The builder's own scripts do the work, run
 with PowerShell 7, as README.md "Building into ACR" does by hand:
 
@@ -36,6 +36,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from .core import paths
+from .core.files import console_text, run_text
 
 PREFIX = "zz_acrmg"  # the containers' file prefix: only <PREFIX>_* files in ~mods are written or removed
 CONTENT_ROOT = "AcrMg"  # the stages' packages: /Game/AcrMg/Stages/<id>/
@@ -164,15 +165,29 @@ SKY_DAY = 15  # the builder's sky date: 15 July 2025, 15 January south of the eq
 def _ir_head(path: str, mtime: float) -> dict:
     """What install needs of a Stage IR's stage.json (read once per version of the file): its name, length, location,
     menu surface and start."""
+    from .core.stage import CATEGORY
+
     d = json.loads(Path(path).read_text(encoding="utf-8"))
     loc = d.get("location") or {}
     gravel: dict[str, float] = {}  # metres of each gravel surface: the longest one picks the road's look (auto)
+    kinds: dict[str, float] = {}  # metres of each surface kind (Tarmac, Gravel, Snow): one road look each
+    # metres of each (kind, style) the stretches have: a Stage IR with a look per stretch (its segments' "style")
+    styles: dict[tuple[str, str | None], float] = {}
+    per_stretch = False
     for seg in d.get("surface_segments") or []:
         name = str(seg.get("surface") or "")
+        metres = float(seg.get("to", 0)) - float(seg.get("from", 0))
         if name.startswith("Gravel"):
-            gravel[name] = gravel.get(name, 0.0) + float(seg.get("to", 0)) - float(seg.get("from", 0))
+            gravel[name] = gravel.get(name, 0.0) + metres
+        if CATEGORY.get(name):
+            kinds[CATEGORY[name]] = kinds.get(CATEGORY[name], 0.0) + metres
+            key = (CATEGORY[name], seg.get("style") or None)
+            styles[key] = styles.get(key, 0.0) + metres
+        per_stretch |= "style" in seg
     return {
         "gravel": max(gravel, key=gravel.get) if gravel else "",
+        "styles": styles if per_stretch else None,
+        "kinds": kinds,
         "name": d.get("name") or "",
         "length_m": d.get("length_m"),
         "location": loc.get("name") or "",
@@ -201,46 +216,104 @@ def ir_head(ir: Path) -> dict | None:
         return None
 
 
-# --- the road's look (gravel stages): config/visuals.toml [textured.<style>] ---
-
-ROAD_STYLES = {"wales": "gravel_hard", "greece": "gravel_fine"}  # Hafren's gravel road, Loutraki's
+# --- the road's look: config/visuals.toml [textured.<style>] (core.stage.ROAD_LOOKS) ---
 
 
-def road_look(stage_id: str) -> str:
-    """The stage file's [install] road_look: auto, wales or greece."""
+def road_look(stage_id: str) -> dict[str, str]:
+    """The stage file's [install] road_look: {surface kind: look} (core.stage.ROAD_LOOKS; a kind left out: auto)."""
     from .core.stage import load_stage
 
     return load_stage(stage_id).config.install.road_look
 
 
-def set_road_look(stage_id: str, look: str) -> None:
-    """Keep the road's look in the stage file's [install] (auto: the section goes)."""
-    from .core.stage import stage_file_for
-    from .process.route_import import replace_blocks
+def set_road_look(stage_id: str, kind: str, look: str) -> None:
+    """Keep the road's look for one surface kind (Tarmac, Gravel, Snow) in the stage file's [install] (auto: the kind
+    goes), as 2 · Terrain writes it; the other kinds' stay."""
+    from .core.stage import edit_stage_file, merge_looks, set_look, stage_file_for
 
-    if look not in ("auto", *ROAD_STYLES):
-        raise ValueError(f"road look: auto, wales or greece, not {look!r}")
-    block = (
-        ""
-        if look == "auto"
-        else "# How 5 · Install builds the mod: the gravel road's look, wales (Hafren) or greece (Loutraki); auto by\n"
-        "# the surface (mostly GravelFine, the Greek stages' gravel: greece)\n"
-        f'[install]\nroad_look = "{look}"\n\n'
-    )
-    path = stage_file_for(stage_id)
-    text = replace_blocks(path.read_text(encoding="utf-8"), {"install": block})
-    path.write_text(text.rstrip("\n") + "\n", encoding="utf-8", newline="\n")
+    try:
+        merge_looks({}, {kind: look})
+    except Exception as e:  # noqa: BLE001 - a StageError: said as a ValueError, as before
+        raise ValueError(f"road look: {e}") from None
+    # through the app's one stage-file lock: Terrain writes the same file (its road look, the roadside, the scenery)
+    edit_stage_file(stage_file_for(stage_id), lambda text: set_look(text, {"road_look": {kind: look}}))
 
 
-def road_style(ir: Path, look: str = "auto") -> str | None:
-    """The builder's road style for a stage (gen-ir-spec.ps1 -VisualStyle): the look chosen, or by its surface (a
-    gravel stage mostly GravelFine: gravel_fine); None: by the menu surface (Hafren's gravel, Alsace's asphalt)."""
+def road_style(ir: Path, look: dict[str, str] | str | None = None) -> str | None:
+    """The builder's road style for a stage (gen-ir-spec.ps1 -VisualStyle): the road's main look. A Stage IR with a
+    look per stretch (its segments' "style"): the style most of the IR's surface (its menu category) is drawn with;
+    the other stretches are drawn with their own (the builder reads them from the IR). An older one: the look chosen
+    for its surface (look: {kind: look}, core.stage.ROAD_LOOKS). Without either, by its surface (a gravel stage mostly
+    GravelFine: gravel_fine); None: by the menu surface (the builder's own: Monte Carlo's asphalt, Hafren's gravel)."""
+    from .core.stage import ROAD_LOOKS, road_looks_of
+
     head = ir_head(ir) or {}
-    if head.get("surface") != "Gravel":
-        return None
-    if look in ROAD_STYLES:
-        return ROAD_STYLES[look]
-    return "gravel_fine" if head.get("gravel") == "GravelFine" else None
+    surface = head.get("surface")
+    if head.get("styles") is not None:
+        mine = {st: m for (kind, st), m in head["styles"].items() if kind == surface}
+        style = max(mine, key=mine.get) if mine else None
+        if style:
+            return style
+    else:
+        looks = road_looks_of(look) if not isinstance(look, dict) else look
+        chosen = ROAD_LOOKS.get(looks.get(surface, "auto"), {}).get(surface)
+        if chosen:
+            return chosen[0]
+    return "gravel_fine" if surface == "Gravel" and head.get("gravel") == "GravelFine" else None
+
+
+def looks_used(ir: Path) -> list[dict]:
+    """The looks a Stage IR's road is drawn with, most of the road first: [{kind, style, text, km}] (style None: the
+    kind's own, text: what it looks like, core/surfaces.py ROAD_LOOKS); [] for an IR from before the looks per
+    stretch."""
+    from .core.surfaces import ROAD_AUTO, ROAD_LOOKS
+
+    styles = (ir_head(ir) or {}).get("styles")
+    if not styles:
+        return []
+    text = {by[k][0]: by[k][1] for by in ROAD_LOOKS.values() for k in by}
+    out = [
+        {
+            "kind": kind,
+            "style": st,
+            "text": text.get(st, st) if st else f"{kind}: its own ({ROAD_AUTO[kind]})",
+            "km": m / 1000,
+        }
+        for (kind, st), m in styles.items()
+    ]
+    return sorted(out, key=lambda x: -x["km"])
+
+
+# a surface kind's road style when its look is auto and it is not the stage's main kind (the builder's own for a
+# stage of that kind; snow: Hafren's gravel, as a snow stage gets)
+AUTO_STYLE = {"Tarmac": "tarmac", "Gravel": "gravel_hard", "Snow": "gravel_hard"}
+
+
+def road_styles(ir: Path, look: dict[str, str] | str | None = None) -> str | None:
+    """The road's look per surface kind for a mixed road (gen-ir-spec.ps1 -VisualStyles, "Gravel=gravel_elatia"): each
+    kind the Stage IR has besides its main one (its menu surface: those stretches keep road_style's), in the look chosen
+    for it or the builder's own for that kind (Loutraki's gravel where the stretches are mostly GravelFine). None for a
+    road of one kind: the whole road in road_style's look, as before. A Stage IR with a look per stretch: each kind's own
+    look, for its stretches without one (the others are drawn with theirs)."""
+    from .core.stage import ROAD_LOOKS, road_looks_of
+
+    head = ir_head(ir) or {}
+    if head.get("styles") is not None:
+        looks = {}
+    else:
+        looks = road_looks_of(look) if not isinstance(look, dict) else look
+    out = []
+    for kind in sorted(head.get("kinds") or {}):
+        if kind == head.get("surface"):
+            continue
+        style = ROAD_LOOKS.get(looks.get(kind, "auto"), {}).get(kind)
+        if style:
+            out.append(f"{kind}={style[0]}")
+        elif kind == "Gravel" and head.get("gravel") == "GravelFine":
+            out.append("Gravel=gravel_fine")
+        else:
+            out.append(f"{kind}={AUTO_STYLE[kind]}")
+    return ",".join(out) or None
 
 
 def start_geo(ir: Path) -> tuple[float, float] | None:
@@ -323,9 +396,11 @@ def spec_args(
     time_zone: float | None = None,
     style: str | None = None,
     out_dir: Path | None = None,
+    styles: str | None = None,
 ) -> list[str]:
     """gen-ir-spec.ps1's arguments for a stage; time_zone: the legal time of its sky (sky_time_zone); style: its road
-    look (road_style); out_dir: where the spec is written (specs_dir)."""
+    look (road_style); out_dir: where the spec is written (specs_dir); styles: the other surface kinds' looks
+    (road_styles)."""
     args = ["-Ir", str(ir), "-Id", acr, "-ContentRoot", CONTENT_ROOT, "-OutDir", str(out_dir or specs_dir())]
     if options.get("location_row"):
         args += ["-LocationRow", options["location_row"]]
@@ -333,6 +408,8 @@ def spec_args(
         args.append(f"-SkyTimeZone:{time_zone:g}")  # one argument: a negative value is not read as a parameter
     if style:
         args += ["-VisualStyle", style]
+    if styles:
+        args += ["-VisualStyles", styles]
     return args
 
 
@@ -341,7 +418,7 @@ def spec_args(
 
 def _run(args: list[str]) -> subprocess.CompletedProcess | None:
     try:
-        return subprocess.run(args, capture_output=True, text=True, timeout=20, check=False, creationflags=NO_WINDOW)
+        return run_text(args, timeout=20, check=False, creationflags=NO_WINDOW)
     except (OSError, subprocess.SubprocessError):
         return None
 
@@ -488,7 +565,7 @@ def menu_location(location: dict, options: dict, rows: dict) -> dict:
 
 def stage_states(stages: list[tuple[str, str]], location_id: str, options: dict) -> dict:
     """Per stage (label, stage id): its ACR id, its Stage IR and whether it is installed:
-    - "no_ir": no Stage IR yet (4 · Build makes it);
+    - "no_ir": no Stage IR yet (5 · Build makes it);
     - "none": not installed;
     - "installed": installed from the Stage IR as it is, with these options;
     - "outdated": installed, but the Stage IR was built again since, the project's name changed, its spec has no sky
@@ -518,14 +595,18 @@ def stage_states(stages: list[tuple[str, str]], location_id: str, options: dict)
             w = head.get("start_width_m")
             if w is not None and w < start_min_width():  # the game may not start it (#90)
                 row["start_narrow_m"] = w
-        look = "auto"
+        look: dict[str, str] = {}
         if not error:
             try:
                 look = road_look(sid)
             except Exception:  # noqa: BLE001 - no stage file: the default
                 pass
         style = road_style(ir, look) if ir is not None else None
-        row["road_look"], row["road_style"] = look, style
+        styles = road_styles(ir, look) if ir is not None else None
+        # road_look: the look of the IR's surface (an IR from before the looks per stretch), road_looks: every kind's;
+        # looks: the IR's stretches' (Install's column)
+        row["road_look"], row["road_looks"], row["road_style"] = look.get(row.get("surface"), "auto"), look, style
+        row["looks"] = looks_used(ir) if ir is not None else []
         sky = stage_sky(ir, options.get("country")) if ir is not None else None
         if sky:
             row["sky"] = sky
@@ -547,10 +628,12 @@ def stage_states(stages: list[tuple[str, str]], location_id: str, options: dict)
                 loc = s.get("Location") or {}
                 if options.get("location_row") and loc.get("Row") != options["location_row"]:
                     why.append("the location row changed")
-                if (s.get("VisualStyle") or None) != style:
+                if (s.get("VisualStyle") or None) != style or (s.get("VisualStyles") or None) != styles:
                     why.append("the road's look changed")
                 if "Sky" not in s:  # a country's sky section or the host's: before the sky followed the stage
                     why.append("the sky now follows the stage's place")
+                if "ServicePark" not in s:  # built before the service park stood at the start of the road
+                    why.append("a service park now stands at the start")
             except (OSError, ValueError):
                 why.append("its spec is gone")
             if why:
@@ -641,11 +724,7 @@ def lost_ir(work: Path, keep: set[str]) -> str | None:
 
 def _decode(raw: bytes) -> str:
     """A line of the builder's output: UTF-8, else the console's code page; without colour codes."""
-    try:
-        text = raw.decode("utf-8")
-    except UnicodeDecodeError:
-        text = raw.decode("cp850", errors="replace")
-    return ANSI.sub("", text)
+    return ANSI.sub("", console_text(raw))
 
 
 class Cancelled(Exception):
@@ -856,9 +935,10 @@ def install_job(stages: list[tuple[str, Path, str]], options: dict, log: Callabl
     for i, (sid, ir, acr) in enumerate(stages):
         sky = stage_sky(ir, options.get("country"))
         tz = sky["utc_offset"] if sky else None
-        style = road_style(ir, road_look(sid))
+        looks = road_look(sid)
+        style = road_style(ir, looks)
         spec = pending_dir(work) / f"{acr.lower()}.json"
-        args = spec_args(ir, acr, options, tz, style, out_dir=pending_dir(work))
+        args = spec_args(ir, acr, options, tz, style, out_dir=pending_dir(work), styles=road_styles(ir, looks))
         steps.append((sid, "spec", pwsh("scripts/gen-ir-spec.ps1", *args)))
         build = ["-Stages", str(spec), "-Prefix", PREFIX, "-SkipRegistry"]
         if i:

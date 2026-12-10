@@ -57,31 +57,42 @@ in your user folder; outside the source tree, so they stay yours): [docs/project
 ### The app
 
 A window instead of the command line (work in progress): `uv run --extra gui acr-map-generator-gui [project]`.
-It works on a project, all the stages of a location, in five steps (to try it: the project `examples/la_fauge/`, three
+It works on a project, all the stages of a location, in six steps (to try it: the project `examples/la_fauge/`, three
 stages in France, see [examples/](examples/README.md)):
 
 1. **Route.** Make a new project, empty (then find the place on the map, Ctrl+F, right-click the location: New stage,
    and draw it on the map, clicks joined along the roads) or from a route file (KML, KMZ, GPX, GeoJSON), or open one. Set start, splits, finish, stop, surface changes and
    side roads over OpenStreetMap or aerial imagery (IGN in France, the country's own in some others, Sentinel-2
-   satellite elsewhere). Save (Ctrl+S) writes each stage's route into the project
-   (`<stage>/<stage>.route.geojson`) with the pacenotes changed in Pacenotes; a route file a project is made from is
-   only read. Fetch gets each stage's data around its line (terrain, OSM roads, canopy, point cloud, aerial imagery)
+   satellite elsewhere). A stage's place (its menu name) is typed or picked from Suggest (the villages at its start
+   and finish). Save (Ctrl+S), in the project bar over every step, writes each stage's route into the project
+   (`<stage>/<stage>.route.geojson`) with the changes made in Terrain and Pacenotes, which wait for it until then; a
+   route file a project is made from is only read. Fetch gets each stage's data around its line (terrain, OSM roads, canopy, point cloud, aerial imagery)
    and measures the line on it: the LiDAR suggestion and the stretches to check are listed, and the LiDAR views show
    on the map. The road's edges (its width) come from the aerial imagery where the road shows there, else from the
-   terrain; W shows them and lets each side be drawn by hand (points to drag, a smooth curve; Save keeps it). Data is downloaded only for a stage with none yet, or where its line moved more than 10 m (red dashes
+   terrain (`[route] edges_from_imagery = false`: the terrain's only); W shows them and lets each side be drawn by hand (points to drag, a smooth curve; Save keeps it). Data is downloaded only for a stage with none yet, or where its line moved more than 10 m (red dashes
    on the map). The line is then refined over them (L): vertices moved by hand, joined by smooth curves. Export KML writes
    all the location's stages (lines and placemarks, no side roads) as one KML to share (Google Earth, My Maps); New
    project from a route file makes a project of it again.
-2. **Pacenotes.** The co-driver's calls computed from the centre line (once fetched), on the map and a height
+2. **Terrain.** Per stage, the road's surfaces along the route (Detect suggests the stretches from OSM's tags; then
+   each stretch's surface is picked and each change dragged along the road, added or removed: the route's surface
+   placemarks, as in Route), the road's look in the game per surface kind (the asphalts, gravels and snow of the
+   game's own stages) and the guardrails, ditches and retaining walls beside the road:
+   Auto-place puts the kinds ticked by rules on the LiDAR terrain (after Fetch), then on the map an end is dragged
+   along the road to move one, the map's Roadside tools add one by hand (two clicks, on its side of the road),
+   right-click removes one, Ctrl+Z undoes. Save keeps them, with the rest of the project; Build uses every one placed. Under them: the map, the LiDAR terrain shaded
+   (where the cuts, banks and drops are), the canopy, the point cloud or the last build (Stage IR, surface, 3D), with
+   the stage's side roads (edited in Route).
+3. **Pacenotes.** The co-driver's calls computed from the centre line (once fetched), on the map and a height
    timeline: change, add or remove calls, add words only a person knows (caution, jump, over crest), or a call of
-   words alone. Saved under a name; Build puts them in the Stage IR. 3D and Drive build the stage's Stage IR first
+   words alone. Save keeps them with the rest of the project, Keep as version under a name too; Build puts them in
+   the Stage IR. 3D and Drive build the stage's Stage IR first
    when it has none or its line changed (asked; about 30 s).
-3. **Menu** (coming later).
-4. **Build.** Writes the stage files and builds each stage with progress; Update reruns only what is out of date.
+4. **Menu** (coming later).
+5. **Build.** Writes the stage files and builds each stage with progress; Update reruns only what is out of date.
    The LiDAR terrain, point cloud, canopy height, road surface and Stage IR show on the map, with a 3D view and the
    elevation profile. The line can be refined there too, and the surface tags moved along it.
-5. **Install.** Builds each stage's ACR mod from its Stage IR with the bundled builder and installs it in the game,
-   next to the other stage mods (Install stage, Install all, Uninstall; a few minutes a stage, with the game closed).
+6. **Install.** Builds each stage's ACR mod from its Stage IR with the bundled builder and installs it in the game,
+   next to the other stage mods (Install or Remove on a stage's row, Install all, Uninstall all; a few minutes a stage, with the game closed).
    It lists what the builder needs (the game's folder, PowerShell 7, the .NET 10 SDK, retoc and acr-mappings, the
    mappings of your game build, the host level extracted from the game) and makes the last two itself; the game's
    folder and the builder's work folder, which must be on the game's drive, are chosen in Settings. Per stage: not
@@ -122,7 +133,7 @@ mods. Its licence files and notices are in `builder/`.
 One-time setup (details in [builder/docs/ir-stages.md](builder/docs/ir-stages.md#one-time-setup)): the builder reuses
 the game's files through hard links, so its work folder must be **on the game's drive**. Set `ACRXS_WORK` to a folder
 there (in the app: Settings, Builder work folder), then build retoc, the mappings tool and the usmap for your game
-build into it. The app's step 5 (Install) runs the commands below for you and lists what is still missing; by hand:
+build into it. The app's step 6 (Install) runs the commands below for you and lists what is still missing; by hand:
 
 ```powershell
 $env:ACR_GAME_DIR = '<ACR dir>'

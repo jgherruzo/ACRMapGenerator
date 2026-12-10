@@ -98,9 +98,11 @@ author = "Yi donghoon"              # import: the KML's atom:author (with author
 roads = ["D 413", "D 13"]          # import: OSM refs along the line
 # length_km = 0.0                 # by hand: published timed length, when there is one
 surface = "TarmacSmooth"           # import: 'TarmacSmooth' at the line start
+# edges_from_imagery = false      # by hand: road edges from the terrain only (on: the aerial imagery's where it shows)
 
 [[route.surfaces]]                 # import: 'GravelHard', 'TarmacSmooth' along the line
 surface = "GravelHard"
+# look = "wales"                   # import: 'GravelHard wales'; none: the kind's own road look
 lat = 44.8690471
 lon = 3.1034585
 
@@ -208,7 +210,8 @@ They are published with the stage file: leave the email out if it should not be.
 | `roads` | OSM `ref`s the line follows (for reference: the line is the road) |
 | `length_km` | optional published timed length (start to finish); the route step prints the difference |
 | `surface` | surface at the line start, one of the surfaces below, e.g. `TarmacSmooth`, `GravelHard`, `GravelFine` |
-| `[[route.surfaces]]` | `surface`, `lat`, `lon`, `note`: the surface **from this point on**, until the next change |
+| `look` | optional: the road's look in the game at the line start (see Road looks below); none: its kind's own |
+| `[[route.surfaces]]` | `surface`, `look` (optional), `lat`, `lon`, `note`: the surface and look **from this point on**, until the next change |
 
 The line (in the route file) runs from the **line start**, where the road begins in the game, to the **line end**.
 The road before the start line is the run-up, and the road after the stop is what is left of the road. The build
@@ -232,10 +235,27 @@ wiki page [Surfaces](https://github.com/icq4ever/ACRMapGenerator/wiki/Surfaces).
 | `Grass`, `GrassGreece`, `GrassWales`, `GrassFinland`, `Sand` | Gravel | `OnGravel` | off the road (verges, fields); `Sand` nowhere | no: marked "not a valid track" in the game |
 
 For a gravel road choose by the stock stage it is like: Welsh forest roads → `GravelHard`, Greek roads → `GravelFine`.
-`GravelHard` has a little more grip (0.77 dry against 0.74) and is firmer; `GravelFine` rolls heavier. The look follows:
-a gravel stage that is mostly `GravelFine` is drawn with the Greek stages' gravel road (Loutraki), else with Hafren's. The settings
+`GravelHard` has a little more grip (0.77 dry against 0.74) and is firmer; `GravelFine` rolls heavier. The settings
 of every surface, as read from the game: wiki page
 [Surfaces](https://github.com/icq4ever/ACRMapGenerator/wiki/Surfaces#material-settings).
+
+#### Road looks
+
+How a stretch is drawn is separate from how it drives: each stretch of `TarmacSmooth`, `GravelHard`, `GravelFine` or
+`SnowSweden` can take a `look`, the road of one of the game's own stages for its surface's kind (the table is
+`ROAD_LOOKS` in `core/surfaces.py`). In the route file it is a word after the surface (`GravelHard wales`); in the app,
+Terrain's surface stretches and Route's surface placemarks have a look menu beside the surface's.
+
+| Kind | `look` |
+|---|---|
+| Tarmac | `montecarlo`, `alsace`, `alsace_dark`, `greece` (Elatia's asphalt) |
+| Gravel | `wales` (Hafren's), `greece` (Loutraki's), `elatia` |
+| Snow | `vargasen` |
+
+A stretch without a look takes its kind's own (the builder's): Monte Carlo's asphalt; Loutraki's gravel for a stage
+that is mostly `GravelFine`, else Hafren's. Other surfaces (concrete, cobblestones, rock, grass, deep snow, ice) take
+no look. The Stage IR carries each stretch's look and the builder's style for it (`surface_segments`), and the builder
+draws each road triangle in its stretch's style.
 
 ### `[timing]`
 
@@ -258,8 +278,9 @@ whole road to the line end is kept; without one, 150 m after the finish.
 ### The road's edges: measured, or drawn in the route file (optional, written by the app)
 
 The road's width is measured on each side of the line on its own (Fetch, the centreline step): the edge in the aerial
-imagery where it shows (imagery of 50 cm or finer, a clear or steady change of colour, no trees over the road), else
-the edge in the terrain (DTM); at least 3 m wide. Where it is still wrong, the left or right edge is drawn in the
+imagery where it shows (imagery of 50 cm or finer, a clear or steady change of colour, no trees over the road, not a
+shadow's), else the edge in the terrain (DTM); at least 3 m wide. `[route] edges_from_imagery = false` takes the
+terrain's only, for a stage whose imagery does not help (it differs by region). Where it is still wrong, the left or right edge is drawn in the
 app (Route, W), as the line is refined (L): the measured edge is the guide to start from (points on it, dragged, a
 smooth curve through them); once changed, the side is the line drawn, all along. Save writes it into the stage's
 route file with its line and placemarks, a feature with the role `edge` ([projects.md](projects.md)). The centre
@@ -301,11 +322,12 @@ is there.
 | `add` | a call where none was found: a corner (`severity`, and `direction` when the grade has a side; it spans 10 m either side), or words alone with no `severity` (`extras` needed; it spans 4 m either side) |
 
 A call moved in the app is a `delete` where it was found and an `add` where it was dropped. **Named versions** sit next
-to it as `<stage>.pacenotes.<name>.json` (same format, plus `"name"`). In the app, each change is saved as made to
-`<stage>.pacenotes.json`, the edits the build uses, keeping `"based_on": "<name>"` of the version they come from.
-**Save as** writes them as a named version (new, or over it) and makes it the one they come from; **Load** puts a
-version in use, and **Revert** goes back to the version they come from. A temporary file an earlier app left,
-`<stage>.pacenotes.~draft.json` (the build does not read it), is put in use by Save or by the next change. Edits from the earlier place, `[[pacenotes.edits]]` in the stage file, still
+to it as `<stage>.pacenotes.<name>.json` (same format, plus `"name"`). In the app, each change goes into
+`<stage>.pacenotes.~draft.json` (the build does not read it) until the project's Save puts it in
+`<stage>.pacenotes.json`, the edits the build uses, keeping `"based_on": "<name>"` of the version they come from (the
+version itself stays as kept). **Keep as version** writes them as a named version (new, or over it), puts them in use
+and makes it the one they come from; **Load** puts a version in use, and **Back to version** goes back to the version
+they come from. Edits from the earlier place, `[[pacenotes.edits]]` in the stage file, still
 load and move to the JSON file the first time the app saves.
 
 ### `[junctions]` (optional, written by `import-route` and the app)
@@ -326,6 +348,156 @@ The end nearer the route (within 30 m) is the junction, so a line may be drawn e
 `side_roads` means the stage has none. Without `[junctions]` the build finds the side roads in OSM (the first 40 m
 of each road that leaves the route; paths and bridleways found but off).
 
+### `[roadside]` (optional, off unless enabled; prototype)
+
+Ditches, guardrails, stone parapets, retaining walls and rockfaces along the road, and a gravel strip at its edge,
+placed by rules from the terrain model: plausible, not a survey of what is really there. Only the stage IR uses it.
+
+The app's Terrain step (2) sets it per stage: one tick box each for guardrails, ditches, walls, parapets and
+rockfaces (`enabled` is on while any is on or runs are placed; the other keys stay; a kind the file does not name
+is on); its
+Advanced settings set `ditch_concrete_hard`, `guardrail_bend_radius_m`, `guardrail_bend_drop_m`, `guardrail_sea`,
+`rockface_min_slope_deg` and `edge_strip_m` (Defaults takes them out of the file). A choice made before the stage has
+a stage file is written with it. The Terrain step's changes wait for Save in `<stage>.terrain.~draft.toml` beside the
+stage file (the build does not read it); Save puts its `[roadside]`, `[road_lines]` and `[scenery]` into the stage
+file.
+There, Auto-place places them by the rules once (the kinds ticked) and writes where they go as `runs`; on the map
+they are then moved (an end dragged along the road), added or removed, each change kept until Save. With `runs` the
+build puts them exactly there, every kind (the ticks choose what Auto-place places: it replaces those kinds' runs and
+keeps the others'; `runs = []`: none); without it the build
+places them by the rules itself. A run whose end is now more than 30 m from the road (the line moved a lot) is left
+out with a warning. A ditch clicked on the map or in the list shows its depth (by the terrain, or its own) and its
+lining (concrete or gravel, or the stage's), kept in its run.
+
+```toml
+[roadside]
+enabled = true
+# ditches = true, guardrails = true, walls = true, parapets = true, rockfaces = true   # turn one kind off
+# ditch_depth_m = 0.12        # about this deep below the road edge (0.05-1): more along higher cuts and steeper road
+# ditch_finish = "concrete"   # what the ditches are lined with in the game: concrete or gravel
+# ditch_concrete_hard = true  # a concrete ditch drives as concrete (hard, smooth); false: as the verge (gravel)
+# guardrail_drop_m = 2.0      # the ground falls at least this much within 6 m of the edge
+# guardrail_bend_radius_m = 80  # ... or, on the outside of a bend tighter than this (0: no such rule),
+# guardrail_bend_drop_m = 1.0   #     at least this much
+# guardrail_sea = true        # ... and above the sea (a parapet there while parapets are on)
+# wall_min_slope_deg = 50     # a cut at least this steep (and 1.2 m high) gets a wall
+# rockface_min_slope_deg = 60 # ... boulders instead where it is bare rock or at least this steep
+# edge_strip_m = 0.4          # gravel and dirt along the road's edge on the verge, wandering +-20 % (0-0.5; 0: none)
+runs = [  # where they go (Terrain: Auto-place, then edited): side of the line's direction, ends (lon, lat) on the road
+  { kind = "guardrail", side = "right", start = [1.2609341, 41.1861322], end = [1.2608171, 41.1858451] },
+  # a ditch can set its own depth (m below the road edge, 0.05-1) and lining; without them, by the terrain and the stage's
+  { kind = "ditch", side = "left", start = [1.2610311, 41.1871776], end = [1.2609854, 41.1863058], depth_m = 0.2, finish = "gravel" },
+]
+```
+
+Sampled every 2 m on both sides, 0.5 to 8 m beyond the edge:
+
+| Kind | Where | Built as |
+|---|---|---|
+| ditch | the ground rises beside the road (a cut) | a shallow rounded trough carved into the verge of the terrain mesh (sides of about 15 degrees): it leaves the edge on a gentle curve. Its size follows the terrain: about `ditch_depth_m` deep, up to 1.3 times that where the cut beside it rises 3.5 m or more, down to 0.8 where it rises 0.5 m, up to 1.15 times along a road steeper than 10 %, evened out over 20 m and wandering ±12 %; the deeper, the further out its bottom (0.75 m at 12 cm, 0.5-1 m). It fades in and out over 6 m at the ends. Lined with concrete or gravel: its verge is drawn with that texture; a concrete one drives as concrete (hard, smooth: `PM_SurfaceTarmacSmooth`; as the verge with `ditch_concrete_hard = false`), a gravel one as the verge |
+| guardrail | the ground falls away (a fill or a drop: `guardrail_drop_m` within 6 m), the outside of a bend tighter than `guardrail_bend_radius_m` where it falls `guardrail_bend_drop_m`, above the sea (the ground 8-40 m out at sea level or lower, the road 3 m or more above it, falling 1 m beside it), and on bridges | steel W-beam pieces (posts every 2 m) 0.6 m beyond the edge, on a level shoulder that fades out over 6 m beyond them; the last 8 m at each end slope down into the ground; box colliders. In game: the game's own guardrail mesh and material |
+| parapet | above the sea, instead of a guardrail (`parapets`) | a stone parapet (pretil) in 2 m pieces, its face 0.5 m beyond the edge on the same level shoulder, 80 cm above the road, 45 cm thick, down to 30 cm below the lowest ground under it (4 m tall at most); box colliders (`PM_WallRock`), drawn with the builder's rock wall texture |
+| wall | a steep cut | stone wall pieces 1.5 m beyond the edge, at the foot of the slope, their top one even line (evened out over 12 m), at least 60 cm above the road; box colliders |
+| rockface | a steep cut that is bare rock (found by `[scenery]`'s ground cover in the point cloud) or steeper than `rockface_min_slope_deg` | the game's own boulders (six `ForestBoulder` meshes) side by side along the cut's foot, their front 1.5 m beyond the edge, each turned at random and scaled 1.5-4 times (5 m across at most) to about the height a wall would have, a quarter of it in the ground; a box collider 85 % of each one's bounds (`PM_WallRock`) |
+
+By the rules, side-road mouths are left open and short runs are dropped. Placed runs keep the shapes: a ditch's
+depth (unless the run sets its own) and a wall's height still come from the terrain where they are. A lined ditch's
+verge triangles have their own surface codes in `collision.glb` (`DitchConcreteHard`: `PM_SurfaceTarmacSmooth`, or
+`DitchConcrete` with `ditch_concrete_hard = false`, and `DitchGravel`: `PM_SurfaceGravelHard`, as the verge's) so
+that the builder draws them with the lining's texture. The edge strip's (`VergeEdge`, `PM_SurfaceGravelHard`) is
+drawn in gravel; a lined ditch keeps its lining there. The pieces go in the IR's `objects`
+([stage-ir.md](stage-ir.md)); `roadside.geojson` next to the IR shows the runs and pieces for checking. Known
+limits: in towns the rules can mistake a pavement edge for a wall and a street for a cut; tracks that are not in
+`[junctions]` or OSM are not left open.
+
+### `[road_lines]` (optional, on by default)
+
+White lines painted on the road's `TarmacSmooth` stretches (not on gravel, snow, concrete or cobbles), plausible, not
+surveyed: a continuous line along each edge, broken where a side road leaves, and, where the road is 5 m wide or
+more (evened out over 20 m), a centre line, dashed, solid through bends tighter than `solid_radius_m` and 30 m
+either side of them. Only the stage IR uses it. The app's Terrain step (2) turns it on and off (Painted lines)
+and sets `centre`, `solid_radius_m`, `centre_min_width_m` and `edges` (Advanced settings; a table left with no key
+goes); the other keys are set in the file.
+
+```toml
+[road_lines]
+enabled = true
+# edges = true                 # the edge lines
+# centre = "auto"              # auto (dashed, solid through tight bends), dashed, solid or none
+# centre_min_width_m = 5.0     # a centre line only on a road this wide or wider
+# solid_radius_m = 150         # auto: solid where the bend is tighter than this
+# width_m = 0.12               # each line's width (0.08-0.3)
+# edge_inset_m = 0.15          # the edge lines this far in from the edge
+# dash_m = 3.5                 # a dashed line: painted this long,
+# gap_m = 9.0                  # then not this long
+```
+
+The lines are part of the terrain mesh: its road ribbon gets rows along both sides of every line (the road
+triangles between them have the surface code `RoadLine`, physical material `PM_SurfaceTarmacSmooth`, as the
+road's), drawn by the builder in a paint texture (`[textured] ground_look_RoadLine`, or as the road without it).
+Where the road crosses one of the mesh's 1,024 m tiles' edges, a line can have a gap about a metre long.
+
+### `[scenery]` (optional, off unless enabled)
+
+Trees and buildings beside the road, found in a classified LiDAR point cloud: the real ones, where they really
+are. Only the stage IR uses it, and only where the data is good enough: a point cloud provider covers the stage
+whose points carry the vegetation classes (ASPRS 4/5) for trees and the building class (6) for buildings, at 4
+points/m² or more (`process/scenery.py` `data_support`, and checked again on the points read; what was found is in
+`build/scenery/index.json` under `check`). Today: Catalonia (ICGC), France (IGN LiDAR HD) and Estonia (Maa- ja
+Ruumiamet; its building class comes from the topographic map's outlines). Elsewhere the app says why not, and the
+build places nothing.
+
+The app's Terrain step (2) sets it per stage (the data's status, trees, buildings, ground cover, the distance, the
+clearance, the look, how far out and how dense the grass), each change kept until Save. It also shows what they
+cost: the LiDAR downloaded on this computer for the project (one download, shared by its stages; with a button that
+deletes it: what was found in it stays, so the stages still build; it is downloaded again only when it must be read
+again) and about how much the last Stage IR's trees,
+houses and ground cover add to the installed stage (the builder copies each one's triangles into the stage: about
+1.1 MB a tree, 20 KB a grass tuft).
+
+```toml
+[scenery]
+enabled = true
+# trees = true, buildings = true   # turn one off
+# max_distance_m = 60      # drawn only what reaches within this of the road's edge (5-250; the app: 15, 30, 60, 100,
+                           # 150, 250): fewer objects, a lighter stage
+# clearance_m = 0.3        # nothing comes closer to the road's edge (at least 0.30)
+# palette = "auto"         # the game's trees, grasses and houses they are drawn with: mediterranean, temperate,
+                           # boreal; auto: by country
+# ground_cover = true      # grass, shrubs, stones and rock ground found in the points
+# cover_band_m = 12        # grass within this of the road's edge (2-50; the app: 6, 12, 25, 50)
+# grass_density = "normal" # sparse (about 1 clump per 5 m² of grass), normal (1 per 2.2 m²), dense (1 per m²)
+```
+
+- **Trees**: one per crown (a local maximum of the height above the ground at least 3 m high), with its height,
+  crown and kind (pine, olive, orchard, broadleaf, garden: the land cover's where a land cover provider covers the
+  stage, ICGC's Cobertes del Sòl in Catalonia; else by its shape). Drawn with the game's own tree meshes of the
+  palette (mediterranean: Aleppo pine, olive, fig, cypress, smoke tree, boxthorn; temperate: the French, Welsh and
+  Italian stages' broadleaves and conifers; boreal: the Swedish stages' spruces, pines and birches), the one of its
+  kind nearest in height, scaled to it, turned at random; a trunk collider. At most 800 per stage, the nearest the
+  road (each adds 0.1-1.4 MB to the visuals export), or 10,000 when the builder places the game's meshes by
+  reference (its default, `[objects] game_mesh_by_reference`: about 200 bytes each).
+- **Buildings**: footprints of points of the building class (or flat-topped surfaces with few vegetation points)
+  at least 2.5 m high and 20 m², as oriented boxes as high as found (an L-shaped one is split). Each is drawn as
+  the game's own house of the palette's style (the houses of Monte Carlo, Greece, France, Wales, Livigno, Sweden:
+  `export/game_assets.py`) whose footprint and height fit it best, scaled 0.75-1.3 to it and set on the lowest
+  ground under it; a piece no house fits is a grey box. A concrete collider either way.
+- **Ground cover** (`ground_cover`): where the ground is free of trees and buildings, low vegetation points (under
+  0.6 m, or the land cover's grassland) are grass, those 0.6-3 m shrubs, and bare, steep, rough ground rock. Grass
+  is drawn within `cover_band_m` of the road, as dense as `grass_density`, and on the open verge (4 m, not across
+  side roads) with the game's grass tufts (dry in the mediterranean palette, green elsewhere), shrubs within
+  `max_distance_m` with the game's boxthorn, both without a collider (decor) and at most 9,000 and 120; loose stones
+  on rock, at most 1,500 (by reference: 30,000 grass clumps, 3,000 bushes, 5,000 stones). The terrain's triangles on rock become surface code `GroundRock` (`PM_SurfaceRock`, drawn with a rock
+  texture).
+- **Clearance**: no tree's, building's, tuft's or stone's plan footprint comes within `clearance_m` (never under
+  0.30 m) of the road's edge (the built centre line and its edges, as the roadside's). A tree too close is turned,
+  then made smaller (down to 60 %), else left out; a building loses the strip facing the road, else is left out.
+
+The objects go in the IR's `objects` with the roadside's ([stage-ir.md](stage-ir.md)). The point cloud is read
+whole tile by tile (ICGC: about 350 MB per 1 km sheet), cached in the project's `_lidar/` folder: stages that pass
+near each other download a sheet once (a stage's own `build/pointcloud/cache` from before is moved in at its next
+build).
+
 ### `[terrain]`, `[[links]]`, `[export]`, `[install]`
 
 | Table | |
@@ -334,7 +506,7 @@ of each road that leaves the route; paths and bridleways found but off).
 | `[[links]]` | `title`, `url`: reference pages about the real stage, carried into the exports, never fetched |
 | `[export.package]` | optional, off unless present: the stage package for the Blender viewer. `id`, `road_width` (fallback) |
 | `[export.stage_ir]` | `id`, `surfaces` (mesh material → surface code overrides), `[[variants]]` (`full`, sections, `fit_host`) |
-| `[install]` | optional, written by the app's 5 · Install: `road_look`, the gravel road's look in the game: `wales` (Hafren's gravel road), `greece` (Loutraki's) or `auto` (the default: `greece` for a stage that is mostly `GravelFine`, else `wales`). Gravel stages only |
+| `[install]` | no longer written. An older file's `road_look` (one look per surface kind, `{ Tarmac = "alsace_dark", Gravel = "wales" }`, or one look `"greece"`, which meant gravel only) is moved into the stretches' `look` on load ([Road looks](#road-looks)): each stretch without one takes its kind's |
 
 ## Placement and checks
 
