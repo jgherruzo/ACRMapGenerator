@@ -358,6 +358,15 @@
       "check": "tests/pnoa/test_inspect.py::test_route_coverage_inside_tiles, tests/pnoa/test_inspect.py::test_single_tile_report",
       "status": "active",
       "scope": ["preprocess-lead"]
+    },
+    {
+      "id": "D-0036",
+      "date": "2026-12-10",
+      "sprint": 0,
+      "decision": "PNOA LiDAR / CNIG download licence confirmed by the human (accepted CNIG conditions at download, 2026-12-08). Terms: Orden FOM/2807/2015, compatible with CC BY 4.0; attribution per docs/pnoa/research/sources/tiles.md. No redistribution of raw LAZ in-repo (D-0009).",
+      "source": "human confirmation 2026-12-10 (sprint gate message); docs/pnoa/research/sources/tiles.md (licence/attribution section); D-0009.",
+      "check": "closure_audit: phase-1-licence-confirmed",
+      "status": "active"
     }
   ]
 }
