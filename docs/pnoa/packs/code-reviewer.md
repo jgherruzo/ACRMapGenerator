@@ -1,5 +1,5 @@
 <!-- GENERATED from agents/policy/agent_policy.json by scripts/agents/gen_agents.py. Do not edit; change the policy and regenerate. -->
-<!-- view-sources: {"docs/pnoa/SPEC.md": "1b9d92658085562d78da4a79e32a8e355985e318162efc896169786eebbbd463", "docs/pnoa/decisions-ledger.yaml": "d3f244c97a80821a1e3ff62cbff4ecfabf90069c82237210e34bc83e18922cfd"} -->
+<!-- view-sources: {"docs/pnoa/SPEC.md": "1b9d92658085562d78da4a79e32a8e355985e318162efc896169786eebbbd463", "docs/pnoa/decisions-ledger.yaml": "2fbad174ed77aed387b6fbdc867ca6b3a1ffa021dde794a177ca2161f4b0180e"} -->
 # Pack for `code-reviewer`
 
 > Generated view, not normative. If it disagrees with its source, the source wins: say so in your report. If this view is missing or reported STALE, read sections 4.2, 9.3, 10.4, 16, 17, 20 of `docs/pnoa/SPEC.md` directly and say that you did.

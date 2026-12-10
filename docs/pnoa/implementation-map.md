@@ -10,13 +10,13 @@ No ACRMapGenerator code changes. Data acquisition and verification are specialis
 
 | File | ADD / CHANGE | Owner | Evidence |
 |---|---|---|---|
-| docs/pnoa/research/sources/** | ADD | lidar-data-specialist | CNIG/PNOA LiDAR for Córdoba: tile IDs, download URL, density, classification, licence UNCONFIRMED; docs/data-sources.md:30 covers Catalunya only (recon-notes.md Q2 and :332) |
-| docs/pnoa/research/geodesy/** | ADD | geodesy-specialist | CRS/vertical datum ADRs; horizontal likely ETRS89/UTM 30N per crs.py:26 but UNCONFIRMED for PNOA LiDAR; vertical UNCONFIRMED, only geodesy-specialist may verify with a cited source (AGENTS.md rule 4; recon Q3 and :333) |
-| docs/pnoa/data-acquisition.md | ADD | lidar-data-specialist | Manual download procedure if CNIG catalogue needs interactive tile selection or terms acceptance (SPEC 9.2) |
+| docs/pnoa/research/sources/** | ADD (complete) | lidar-data-specialist | PNOA LiDAR 3rd coverage, Andalucia 2024, NPC02: tile IDs PNOA_2024_AND_{322,323,324}-{4228,4229,4230}_H30_NPC02.LAZ confirmed (9 tiles, 79,643,751 points, EPSG:25830 from headers, class 2 present, density 6.81-10.13 pts/m2) — docs/pnoa/research/sources/inspection.md. CNIG/PNOA product page: https://pnoa.ign.es/pnoa-lidar/productos-a-descarga (docs/pnoa/research/geodesy/adr.md). docs/data-sources.md:30 covers Catalunya only. Licence and acquisition date UNCONFIRMED (not reported by the inspector). |
+| docs/pnoa/research/geodesy/** | ADD (complete) | geodesy-specialist | Horizontal EPSG:25830 header-confirmed on all 9 tiles; vertical orthometric EGM2008-REDNAP verified by IGN/CNIG NPC02 classification spec v260320 section 1.c-1.d; no vertical CRS in-file; benchmark QA pending SPEC 15 — docs/pnoa/research/geodesy/adr.md (T-09). |
+| docs/pnoa/data-acquisition.md | ADD | lidar-data-specialist | Manual download procedure if the CNIG catalogue needs interactive tile selection or terms acceptance (SPEC 9.2); the 9 tiles were delivered by the human and frozen with SHA256SUMS (sprint-current.md Phase 1 data). |
 
 Ordering (D-0028, human approval 2026-12-08): the Phase 2 package skeleton, inspect.py and tests/pnoa/** are pulled forward ahead of the Phase 1 raw-tile inspection (`run_pnoa.sh inspect`) and the Phase 1 gate; the full Phase 2 preprocessor (DTM/DSM/CHM/intensity/manifest) still follows the gate.
 
-UNCONFIRMED in Phase 1: pilot route (5-10 km rally route in Córdoba province — recon Q1), CNIG tile IDs, CRS, vertical datum, acquisition date, licence.
+UNCONFIRMED in Phase 1: acquisition date (not reported by the inspector; filename year 2024 not confirmed from header/WKT) and licence. Confirmed for the pilot: route (4.82 km espiel_ss4, EPSG:25830 working CRS — D-0026/D-0035), CNIG tile IDs (D-0031), CRS EPSG:25830 (D-0032), vertical datum orthometric EGM2008-REDNAP (D-0032).
 
 ### Phase 2 — Preprocessor (SPEC 19:782-789; SPEC sections 7-9)
 

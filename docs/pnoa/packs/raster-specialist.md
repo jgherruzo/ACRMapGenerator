@@ -1,5 +1,5 @@
 <!-- GENERATED from agents/policy/agent_policy.json by scripts/agents/gen_agents.py. Do not edit; change the policy and regenerate. -->
-<!-- view-sources: {"docs/pnoa/SPEC.md": "1b9d92658085562d78da4a79e32a8e355985e318162efc896169786eebbbd463", "docs/pnoa/decisions-ledger.yaml": "d3f244c97a80821a1e3ff62cbff4ecfabf90069c82237210e34bc83e18922cfd"} -->
+<!-- view-sources: {"docs/pnoa/SPEC.md": "1b9d92658085562d78da4a79e32a8e355985e318162efc896169786eebbbd463", "docs/pnoa/decisions-ledger.yaml": "2fbad174ed77aed387b6fbdc867ca6b3a1ffa021dde794a177ca2161f4b0180e"} -->
 # Pack for `raster-specialist`
 
 > Generated view, not normative. If it disagrees with its source, the source wins: say so in your report. If this view is missing or reported STALE, read sections 4.2, 4.3, 5, 9.4, 9.5, 9.6, 16 of `docs/pnoa/SPEC.md` directly and say that you did.
@@ -184,3 +184,8 @@ require actual observations.
 -   Log processing duration, memory-intensive stages and output sizes.
 -   Keep raw source files immutable.
 
+## Binding decisions for your role
+
+| Id | Decision | Check | Status | Source |
+| --- | --- | --- | --- | --- |
+| D-0034 | Target resolution policy (SPEC 11 config block; SPEC 5): DTM 0.5 m target resolution with 1.0 m fallback; canopy-height raster 1.0 m (only if a compatible DSM can be generated from the point cloud); ground-intensity raster 0.5 m (0.5-1.0 m supported; select from source observations), plus point-count/support raster and tile index. Ground class codes: [2]. Do not fabricate detail by upsampling and never silently substitute a coarser dataset: if 0.5 m output is unsupported by actual observations, produce 1.0 m or the best defensible resolution and record the reason. Original LAZ inputs immutable; derived rasters go to processed/ under the data root. | pending | pending_check | docs/pnoa/SPEC.md section 11 (SPEC.md:549-555: target_dtm_resolution_m 0.5, fallback_dtm_resolution_m 1.0, canopy_resolution_m 1.0, intensity_resolution_m 0.5, ground_class_codes [2]) and SPEC 5 (SPEC.md:159-171: DTM 0.5 m target / 1.0 m fallback, canopy 1.0 m, intensity 0.5-1.0 m, no upsampling). |

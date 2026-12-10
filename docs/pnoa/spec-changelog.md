@@ -8,4 +8,6 @@ Agents never need to read this file.
 2026-12-08 | docs/pnoa/decisions-ledger.yaml | Corrected D-0026 and D-0027: status active -> pending_check with specific pending_task fields (Phase 1 route validation task for D-0026; human runner.env application + verification task for D-0027) | Fix E_LEDGER errors reported by check_policy.py; entries not yet committed, corrected in place per director
 2026-12-08 | docs/pnoa/decisions-ledger.yaml | Appended D-0028 (Phase 1/Phase 2 reordering: tools/pnoa_preprocessor skeleton + inspect.py + tests/pnoa/** pulled ahead of run_pnoa.sh inspect and the Phase 1 gate; check pending, pending_task names the sprint-order check) | Human approval 2026-12-08, T-11
 2026-12-08 | docs/pnoa/implementation-map.md | Added D-0028 ordering note after the Phase 1 table | D-0028 ledger entry
+2026-12-10 | docs/pnoa/decisions-ledger.yaml | Appended D-0031 (source tile set: 9 NPC02 tiles, 79,643,751 points), D-0032 (CRS EPSG:25830 header-confirmed; vertical orthometric EGM2008-REDNAP verified, benchmark pending SPEC 15), D-0033 (route coverage covered=true gaps 0), D-0034 (target resolutions DTM 0.5/1.0 m, canopy 1.0 m, intensity 0.5 m), D-0035 (completes D-0026) | T-10
+2026-12-10 | docs/pnoa/implementation-map.md | Phase 1 evidence updated: tile IDs, CRS and vertical datum confirmed; UNCONFIRMED narrowed to acquisition date and licence | T-10
 

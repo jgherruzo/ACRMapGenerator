@@ -305,6 +305,59 @@
       "check": "E_TASK_GRAPH",
       "status": "active",
       "migration": "m002-subagent-depth"
+    },
+    {
+      "id": "D-0031",
+      "date": "2026-12-10",
+      "sprint": 0,
+      "decision": "Pilot source product: PNOA LiDAR 3rd coverage, Andalucia 2024, NPC02 classified point cloud, huso 30, 1x1 km tiles, LAZ 1.4 PDRF8. Nine tiles covering the route plus 100 m buffer: PNOA_2024_AND_322-4228_H30_NPC02.LAZ, 322-4229, 322-4230, 323-4228, 323-4229, 323-4230, 324-4228, 324-4229, 324-4230. Total 79,643,751 points (per tile 8,843,800 / 8,947,464 / 9,575,536 / 7,536,317 / 8,576,347 / 9,616,005 / 6,807,011 / 10,131,735 / 9,609,536 in table order). Class 2 (ground) present in all 9 tiles. Density 6.807025-10.131755 pts/m2, all tiles >= 5 pts/m2. Intensity, RGB, NIR and GPS time present on every tile. Union bounds EPSG:25830: E 322000.0-324999.999, N 4227000.0-4229999.999, Z 466.567-778.704. Original LAZ immutable; derived data goes to processed/ under the data root with checksums and provenance (SPEC 3.2, 9.3, 16; D-0012).",
+      "source": "docs/pnoa/research/sources/inspection.md (T-08; `bash scripts/agents/run_pnoa.sh inspect`, exit code 0; per-tile table and Aggregate), consistent with docs/pnoa/research/geodesy/adr.md scope (T-09) and the sprint-current.md Phase 1 human-download record (9 raw tiles frozen with SHA256SUMS).",
+      "check": "tests/pnoa/test_inspect.py::test_single_tile_report, tests/pnoa/test_inspect.py::test_multiple_tiles_union_bounds",
+      "status": "active",
+      "scope": ["lidar-data-specialist", "preprocess-lead"]
+    },
+    {
+      "id": "D-0032",
+      "date": "2026-12-10",
+      "sprint": 0,
+      "decision": "Horizontal reference: EPSG:25830 (ETRS89 / UTM 30N), verified header-confirmed on all 9 tiles (`crs: EPSG:25830`, `crs_source: header`; distinct [EPSG:25830], agree: true, missing_or_unknown none). No reprojection required. Vertical reference: not encoded in-file — T-08 reports no vertical CRS, no compound CRS and no header WKT vertical component on any tile; EPSG:25830 is horizontal-only and is not used to infer the vertical datum (SPEC 4.2). Vertical datum established by the governing product specification, not inferred: orthometric heights (cotas ortometricas), geoid EGM2008-REDNAP (Adaptacion del geoide mundial EGM08 a Espana) per IGN/CNIG Especificaciones Tecnicas de la clasificacion datos LiDAR 3a cobertura v260320 (20/03/2026) sections 1.c-1.d, corroborated by the PNOA-LiDAR specs table (orthometric heights, geoide de referencia EGM08), the CNIG 3rd-coverage download page (alturas ortometricas) and REDIAM Andalucia (altitudes ortometricas). Vertical reference status: verified (spec-established for this NPC02 product); the dataset is NOT production-blocked by vertical-reference unknown. Caveats explicit: no vertical CRS VLR/WKT in the LAZ headers, no per-tile geoid grid artifact bundled in the download, no independent Z-vs-benchmark measurement yet — benchmark consistency check against a trusted benchmark remains pending per SPEC 4.2/15 (SPEC 15); PNOA Z values are preserved as orthometric metres and no geoid/ellipsoid transform is applied.",
+      "source": "docs/pnoa/research/geodesy/adr.md (T-09, definitive; sections 1-3 incl. gate sentence; citations carried from the ADR: IGN/CNIG classification spec v260320 sections 1.c-1.d http://pnoa.ign.es/resources/archivos/EspTec/Especificaciones_tecnicas_clasificacion-LID3.pdf; PNOA-LiDAR specs table https://pnoa.ign.es/pnoa-lidar/especificaciones-tecnicas; CNIG download page https://pnoa.ign.es/pnoa-lidar/productos-a-descarga; accessed 2026-12-09 per ADR), with file-level evidence from docs/pnoa/research/sources/inspection.md (Vertical reference).",
+      "check": "tests/pnoa/test_inspect.py::test_single_tile_report (per-tile header CRS EPSG:25830; aggregate confirmed/agree); vertical benchmark check not yet runnable",
+      "pending_task": "geodesy-specialist/validation-specialist: independent Z-vs-benchmark consistency check vs a trusted benchmark (SPEC 4.2/15, SPEC 15); T-id to be assigned in sprint-current.md",
+      "status": "pending_check",
+      "scope": ["geodesy-specialist", "validation-specialist", "preprocess-lead"]
+    },
+    {
+      "id": "D-0033",
+      "date": "2026-12-10",
+      "sprint": 0,
+      "decision": "Route coverage: route geometry pilot/espiel_ss4.route.geojson is EPSG:4326 (lon/lat); reprojected with pyproj to the tile CRS EPSG:25830 (working CRS, SPEC 11/SPEC 19). tile_buffer_m = 100 m (config default, SPEC 11). Route bbox EPSG:25830: E 322664.413-324751.980, N 4228047.772-4229358.492 m. Buffered bbox (100 m): E 322564.413-324851.980, N 4227947.772-4229458.492 m. Tile union bounds EPSG:25830: E 322000.0-324999.999, N 4227000.0-4229999.999 m — the buffered route bbox lies inside the 9-tile union. Intersecting tiles: 9 — all downloaded LAZ (easting tiles 322/323/324 x northing tiles 4228/4229/4230). Verdict: covered = true, gaps_m {west: 0, south: 0, east: 0, north: 0}. Caveat: axis-aligned bbox containment over the 1 km tile grid; does not prove per-point coverage.",
+      "source": "docs/pnoa/research/sources/inspection.md (T-08b route coverage; `bash scripts/agents/run_pnoa.sh inspect --route pilot/espiel_ss4.route.geojson`, exit code 0; Route coverage section), plus the T-08b run log.",
+      "check": "tests/pnoa/test_inspect.py::test_route_coverage_inside_tiles",
+      "status": "active",
+      "scope": ["laz-specialist", "preprocess-lead"]
+    },
+    {
+      "id": "D-0034",
+      "date": "2026-12-10",
+      "sprint": 0,
+      "decision": "Target resolution policy (SPEC 11 config block; SPEC 5): DTM 0.5 m target resolution with 1.0 m fallback; canopy-height raster 1.0 m (only if a compatible DSM can be generated from the point cloud); ground-intensity raster 0.5 m (0.5-1.0 m supported; select from source observations), plus point-count/support raster and tile index. Ground class codes: [2]. Do not fabricate detail by upsampling and never silently substitute a coarser dataset: if 0.5 m output is unsupported by actual observations, produce 1.0 m or the best defensible resolution and record the reason. Original LAZ inputs immutable; derived rasters go to processed/ under the data root.",
+      "source": "docs/pnoa/SPEC.md section 11 (SPEC.md:549-555: target_dtm_resolution_m 0.5, fallback_dtm_resolution_m 1.0, canopy_resolution_m 1.0, intensity_resolution_m 0.5, ground_class_codes [2]) and SPEC 5 (SPEC.md:159-171: DTM 0.5 m target / 1.0 m fallback, canopy 1.0 m, intensity 0.5-1.0 m, no upsampling).",
+      "check": "pending",
+      "pending_task": "raster-specialist: implement tools/pnoa_preprocessor/src/pnoa_preprocessor/{dtm,dsm,canopy,intensity}.py plus tests asserting 0.5 m DTM, 1.0 m DTM fallback, 1.0 m canopy and 0.5 m intensity outputs from real observations; T-id to be assigned in sprint-current.md (Phase 2 raster modules, after the Phase 1 gate).",
+      "status": "pending_check",
+      "scope": ["raster-specialist", "preprocess-lead"]
+    },
+    {
+      "id": "D-0035",
+      "date": "2026-12-10",
+      "sprint": 0,
+      "completes": "D-0026",
+      "decision": "D-0026 is now effective: pilot route geometry/CRS, tile coverage and vertical datum confirmed for the Cordoba pilot. Route pilot/espiel_ss4.route.geojson (EPSG:4326) reprojected to EPSG:25830; horizontal CRS EPSG:25830 confirmed from all 9 LAZ headers; route plus 100 m buffer inside the 9-tile union, covered = true, gaps 0 on all sides (D-0033); the 9 NPC02 tiles identified and present in raw/laz (D-0031). Vertical datum verified as orthometric EGM2008-REDNAP by the governing product specification, not encoded in-file — see docs/pnoa/research/geodesy/adr.md (T-09); benchmark consistency check per SPEC 15 still pending (D-0032). Route remains the human-accepted <5 km pilot exception: 4.82 km, SS 4+7 Espiel, Rally Sierra Morena 2026, ACR scenario espiel_ss4, geometry source GPX export Rally-Maps.com / RallyToGPX (human gate decision 2026-12-08).",
+      "source": "docs/pnoa/research/sources/inspection.md (T-08/T-08b), docs/pnoa/research/geodesy/adr.md (T-09), sprint-current.md Phase 1 gate decisions (human, 2026-12-08), and ledger entries D-0031, D-0032, D-0033.",
+      "check": "tests/pnoa/test_inspect.py::test_route_coverage_inside_tiles, tests/pnoa/test_inspect.py::test_single_tile_report",
+      "status": "active",
+      "scope": ["preprocess-lead"]
     }
   ]
 }
