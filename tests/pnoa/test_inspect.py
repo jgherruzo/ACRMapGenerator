@@ -9,6 +9,7 @@ the ``UNCONFIRMED`` missing-CRS literal (never an inferred EPSG code).
 from __future__ import annotations
 
 import json
+from datetime import date
 
 import pytest
 
@@ -40,6 +41,8 @@ def _write_tile(
     classification=_CLASSIFICATION,
     return_number=_RETURN_NUMBER,
     intensity=_INTENSITY,
+    gps_time=None,
+    creation_date=None,
     offsets=(0.0, 0.0, 0.0),
     crs_epsg=_EPSG,
 ):
@@ -48,6 +51,8 @@ def _write_tile(
     header = laspy.LasHeader(point_format=3, version="1.2")
     header.scales = np.array([0.01, 0.01, 0.01])
     header.offsets = np.array(offsets, dtype=float)
+    if creation_date is not None:
+        header.creation_date = creation_date
     if crs_epsg is not None:
         header.add_crs(pyproj.CRS.from_epsg(crs_epsg))
 
@@ -58,6 +63,8 @@ def _write_tile(
     las.classification = np.asarray(classification, dtype=np.uint8)
     las.return_number = np.asarray(return_number, dtype=np.uint8)
     las.intensity = np.asarray(intensity, dtype=np.uint16)
+    if gps_time is not None:
+        las.gps_time = np.asarray(gps_time, dtype=float)
     las.update_header()
 
     try:
@@ -82,7 +89,13 @@ def _run(root, argv=()):
 
 
 def test_single_tile_report(tmp_path):
-    path = _write_tile(tmp_path / "raw" / "laz", "tile")
+    gps_time = [10.5, 20.25, 30.75, 40.0]
+    path = _write_tile(
+        tmp_path / "raw" / "laz",
+        "tile",
+        gps_time=gps_time,
+        creation_date=date(2021, 6, 15),
+    )
 
     rc, out, err = _run(tmp_path)
     assert rc == 0, err
@@ -119,9 +132,25 @@ def test_single_tile_report(tmp_path):
     assert tile["intensity"]["min"] == 100
     assert tile["intensity"]["max"] == 400
 
+    # Header creation date is emitted as an ISO string (fixture writes 2021-06-15).
+    assert tile["creation_date"] == "2021-06-15"
+
+    # Point format 3 carries gps_time; min/max come from the chunked pass.
+    assert tile["gps_time_present"] is True
+    assert tile["gps_time_min"] == pytest.approx(min(gps_time))
+    assert tile["gps_time_max"] == pytest.approx(max(gps_time))
+
     assert report["crs"]["confirmed"] == ["EPSG:25830"]
     assert report["crs"]["agree"] is True
     assert report["crs"]["missing_or_unknown"] == []
+
+
+def test_creation_date_unconfirmed_when_header_date_absent():
+    # No creation date on the header -> literal UNCONFIRMED (never a guess).
+    import types
+
+    header = types.SimpleNamespace(creation_date=None)
+    assert inspect._creation_date(header) == "UNCONFIRMED"
 
 
 def test_missing_crs_is_unconfirmed(tmp_path):

@@ -144,6 +144,22 @@ def _decode_crs(header: Any) -> tuple[str, str]:
     return crs.to_string(), "header"
 
 
+def _creation_date(header: Any) -> str:
+    """Return ISO date from the LAS header, or ``UNCONFIRMED`` when absent."""
+    for attr in ("creation_date", "date"):
+        try:
+            value = getattr(header, attr, None)
+        except Exception:
+            value = None
+        isoformat = getattr(value, "isoformat", None)
+        if callable(isoformat):
+            try:
+                return isoformat()
+            except Exception:
+                continue
+    return "UNCONFIRMED"
+
+
 def _histogram(values: np.ndarray) -> dict[str, int]:
     codes, counts = np.unique(values, return_counts=True)
     return {str(int(code)): int(count) for code, count in zip(codes, counts)}
@@ -173,6 +189,8 @@ def _inspect_tile(path: Path, root: Path, chunk_size: int) -> dict[str, Any]:
     classification: dict[str, int] = {}
     returns: dict[str, int] = {}
     intensity_hist = np.zeros(65536, dtype=np.int64)
+    gps_time_min: float | None = None
+    gps_time_max: float | None = None
 
     with laspy.open(path) as reader:
         header = reader.header
@@ -186,6 +204,17 @@ def _inspect_tile(path: Path, root: Path, chunk_size: int) -> dict[str, Any]:
                 intensity_hist += np.bincount(
                     chunk.intensity, minlength=intensity_hist.size
                 )
+            if "gps_time" in names:
+                chunk_gps = np.asarray(chunk.gps_time)
+                if chunk_gps.size:
+                    chunk_min = float(np.min(chunk_gps))
+                    chunk_max = float(np.max(chunk_gps))
+                    gps_time_min = (
+                        chunk_min if gps_time_min is None else min(gps_time_min, chunk_min)
+                    )
+                    gps_time_max = (
+                        chunk_max if gps_time_max is None else max(gps_time_max, chunk_max)
+                    )
 
     crs_string, crs_source = _decode_crs(header)
     try:
@@ -206,6 +235,7 @@ def _inspect_tile(path: Path, root: Path, chunk_size: int) -> dict[str, Any]:
         "point_count": int(header.point_count),
         "las_version": str(header.version),
         "point_format": int(header.point_format.id),
+        "creation_date": _creation_date(header),
         "scales": [float(v) for v in header.scales[:3]],
         "offsets": [float(v) for v in header.offsets[:3]],
         "bounds": {
@@ -222,6 +252,8 @@ def _inspect_tile(path: Path, root: Path, chunk_size: int) -> dict[str, Any]:
         "return_number_histogram": dict(sorted(returns.items(), key=lambda kv: int(kv[0]))),
         "intensity": _quantiles(intensity_hist) if "intensity" in names else None,
         "gps_time_present": "gps_time" in names,
+        "gps_time_min": gps_time_min if gps_time_min is not None else "UNCONFIRMED",
+        "gps_time_max": gps_time_max if gps_time_max is not None else "UNCONFIRMED",
         "rgb_present": {"red", "green", "blue"}.issubset(names),
         "nir_present": "nir" in names,
         "density_estimate_points_per_m2": round(density, 6) if density is not None else None,

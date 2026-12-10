@@ -6,8 +6,9 @@ Source: real output of `bash scripts/agents/run_pnoa.sh inspect` only. Nothing i
 
 - `bash scripts/agents/run_pnoa.sh inspect` → **exit code 0** (completed; full JSON printed to stdout and logged).
 - Runner maps to `python -m pnoa_preprocessor.cli inspect --root <PNOA_DATA_ROOT> --config tools/pnoa_preprocessor/config.local.yaml`.
-- Log file: `/home/pepe_/data/cordoba_pnoa/logs/20261209T212302Z-inspect.log` (note: the runner writes logs under the data root's `logs/`, not `docs/pnoa/logs/`; stdout content == log content via `tee`).
+- Log file: `/home/pepe_/data/cordoba_pnoa/logs/20261210T072900Z-inspect.log` (note: the runner writes logs under the data root's `logs/`, not `docs/pnoa/logs/`; stdout content == log content via `tee`).
 - Raw dir inspected: `/home/pepe_/data/cordoba_pnoa/raw/laz` — **9 LAZ files**.
+- New header fields in this run: `creation_date`, `gps_time_min`, `gps_time_max` (see "Acquisition date / GPS time (header)").
 - Read-only: no writes into the data root; no code/runner/sprint/ledger edits; no commit.
 
 ## Per-tile table (EPSG:25830)
@@ -50,6 +51,28 @@ Class codes 14, 15, 17, 64, 65, 67, 68, 70 appear in a subset of tiles; their se
   - Z: min 466.567, max 778.704 m
 - Distinct CRS list: [EPSG:25830]; all tiles agree (`agree: true`); missing_or_unknown: none.
 - Errors reported by inspector: none.
+
+## Acquisition date / GPS time (header)
+
+Per-tile header fields reported by the inspector (`creation_date`, `gps_time_min`, `gps_time_max`, `gps_time_present`). Nothing inferred; no calendar acquisition date is derived from GPS week-seconds and none is invented (the header does not state the GPS epoch).
+
+| File | creation_date | gps_time_min | gps_time_max | gps_time_present |
+|------|---------------|--------------|--------------|------------------|
+| PNOA_2024_AND_322-4228_H30_NPC02.LAZ | 2025-11-30 | 400847012.1566914 | 400848317.11963224 | true |
+| PNOA_2024_AND_322-4229_H30_NPC02.LAZ | 2025-11-30 | 400845927.4524734 | 400847024.9542258 | true |
+| PNOA_2024_AND_322-4230_H30_NPC02.LAZ | 2025-11-30 | 400844622.9718332 | 400845939.6894287 | true |
+| PNOA_2024_AND_323-4228_H30_NPC02.LAZ | 2025-11-30 | 400846999.63190365 | 400848330.393007 | true |
+| PNOA_2024_AND_323-4229_H30_NPC02.LAZ | 2025-11-30 | 400845939.69514155 | 400847012.15788066 | true |
+| PNOA_2024_AND_323-4230_H30_NPC02.LAZ | 2025-11-30 | 400844609.9439819 | 400845951.5861401 | true |
+| PNOA_2024_AND_324-4228_H30_NPC02.LAZ | 2025-11-30 | 400846986.66264397 | 400848341.83728945 | true |
+| PNOA_2024_AND_324-4229_H30_NPC02.LAZ | 2025-11-30 | 400845951.59057087 | 400846999.7097012 | true |
+| PNOA_2024_AND_324-4230_H30_NPC02.LAZ | 2025-11-30 | 400844596.96214336 | 400845963.8432543 | true |
+
+- `creation_date` (LAS header creation-date field): **2025-11-30 on all 9 tiles**, identical across the set.
+- `gps_time_min` across tiles: **400844596.96214336** (tile 324-4230) to **400848341.83728945** (tile 324-4228).
+- `gps_time_present`: **true on all 9 tiles**; every tile reports min/max GPS time.
+- Known: header `creation_date` = 2025-11-30 on every tile; GPS time present with min/max on every tile (values above).
+- Unknown/not established: whether the header `creation_date` equals the LiDAR acquisition date (a LAS header creation date is not guaranteed to be the acquisition date). GPS time is relative GPS week-seconds; the header does not state the GPS epoch, so no calendar acquisition date is converted here.
 
 ## Vertical reference
 
@@ -97,6 +120,9 @@ Per-tile density estimate (pts/m²), method: `point_count / ((max_x - min_x) * (
 
 ## UNCONFIRMED items
 
-1. Vertical reference: UNCONFIRMED (no vertical CRS in header; EPSG:25830 not inferred as vertical). Feeds T-09.
+1. Vertical reference: UNCONFIRMED **from the LAS header** (no vertical CRS, no compound CRS, and no header WKT vertical component is reported; EPSG:25830 is a horizontal CRS only and is not inferred as a vertical reference). The resolved vertical reference (orthometric EGM2008-REDNAP) is documented in the geodesy ADR (`docs/pnoa/research/geodesy/adr.md`, T-09); this item states only that the header itself lacks vertical CRS and does not contradict the ADR. Feeds T-09.
 2. Extended classification codes 14, 15, 17, 64, 65, 67, 68, 70 semantics (counts reported as-is).
-3. Acquisition date: not reported by the inspector output (filename year 2024 is not confirmed from header/WKT here).
+
+**Acquisition date / GPS time: removed from UNCONFIRMED.** `creation_date` is present in the header on all 9 tiles (`2025-11-30`), so "acquisition date not reported" no longer applies. What is known vs unknown:
+- Known: header `creation_date` = 2025-11-30 on every tile; GPS time present with min/max on every tile (see "Acquisition date / GPS time (header)").
+- Unknown: whether header `creation_date` equals the LiDAR acquisition date; GPS time values are relative GPS week-seconds and the header does not state the GPS epoch, so no calendar acquisition date is derived here.
