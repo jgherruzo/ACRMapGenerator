@@ -1,5 +1,5 @@
 <!-- GENERATED from agents/policy/agent_policy.json by scripts/agents/gen_agents.py. Do not edit; change the policy and regenerate. -->
-<!-- view-sources: {"docs/pnoa/SPEC.md": "1b9d92658085562d78da4a79e32a8e355985e318162efc896169786eebbbd463", "docs/pnoa/decisions-ledger.yaml": "3cb5b33e3944b81da7fc7562cec6eb1cf95c83216cc05301706b9688d41632c0"} -->
+<!-- view-sources: {"docs/pnoa/SPEC.md": "1b9d92658085562d78da4a79e32a8e355985e318162efc896169786eebbbd463", "docs/pnoa/decisions-ledger.yaml": "97e7f317c962a68eec869662286cdc7c0eab381e54be2b0084c3ee308492d7a1"} -->
 # Pack for `test-specialist`
 
 > Generated view, not normative. If it disagrees with its source, the source wins: say so in your report. If this view is missing or reported STALE, read sections 13 of `docs/pnoa/SPEC.md` directly and say that you did.

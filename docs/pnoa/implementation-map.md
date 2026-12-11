@@ -65,6 +65,18 @@ CHANGE: scripts/agents/runner.env (human-only, gitignored at .gitignore :43) —
 | All three cordoba_pnoa modules | Provider registration via register(...); SourceInfo fields (id, kind, crs, envelope, attribution, licence, ...) | register: core/registry.py :179-184; SourceInfo: :74-122; KINDS: :26 | Imported in sources/<kind>/__init__.py at module load; _load() imports all sources/__init__ modules (registry.py :187-195) |
 | Point-cloud module | Points (x, y, z, intensity, classification, last_return) plus LAZ reader reuse | core/copc.py :49-57 (structure shared with core/laz.py); core/laz.py read(path) -> Points :35-83, LAS formats 0-10 | Reuse guidance SPEC 10.3 / recon-notes.md :185 |
 
+### ACRMapGenerator v0.7.0 impact (merge 712fbcc) — provider contracts
+
+Source: docs/pnoa/recon/v0.7.0-impact.md (T-18 recon, read-only; no code edited). All code refs are src/acr_map_generator/ unless noted.
+
+- No GridProvider or PointCloudProvider signature change: GridProvider.fetch_bbox (registry.py:149-151) and PointCloudProvider.tiles/read_near (registry.py:160-165) are byte-identical pre/post merge; the three existing point-cloud providers keep the same signatures (icgc_lidar.py:70,82; ign_lidarhd_copc.py:50,75; estonia_maaruum.py:85,105). Our cordoba_pnoa provider signatures stay tiles(bbox, cache) + read_near(tile_url, pts, band, cache).
+- KINDS gains "landcover" (registry.py:26): an optional landcover kind exists; scenery falls back to shape-based kinds without a landcover provider (v0.7.0-impact.md §5), so sources/landcover/cordoba_pnoa.py is optional.
+- SourceInfo gains optional classes: tuple[int, ...] = () (registry.py:94-97); SourceInfo.density optional, 0 = unknown taken as dense (v0.7.0-impact.md §4).
+- New scenery step (process/scenery.py, registered pipeline.py:439-458): optional, runs after centreline+junctions when [scenery] is enabled and a point-cloud provider covers the area. It reads provider.read_near and needs Points x,y,z,classification: ground 2/8, low vegetation 3, trees 4/5 (TREE_CLASSES), buildings 6 (BUILDING_CLASS); noise 7/18 filtered (NOISE_CLASSES); density >= 4.0 pts/m2 (MIN_DENSITY = 4.0, scenery.py:36, 72-74; data_support :70-78).
+- Pre-existing pointcloud/intensity step needs x,y,intensity, classification==2 (ground), last_return (pointcloud.py:109-115). z is needed by scenery only. Full Points (x,y,z,intensity,classification,last_return, core/copc.py:50-57) satisfies both steps.
+- core/laz.read(path)->Points signature unchanged (laz.py:39); adds parallel selective decompression for formats 6-10, near() (laz.py:113-144) and resumable download() (laz.py:147-172). fetch_pointcloud(stage)->Path unchanged (pointcloud.py:81).
+- Consequence for sources/pointcloud/cordoba_pnoa.py (Phase 3): must return full Points and declare SourceInfo.classes (e.g. (2,3,4,5,6)) and density (v0.7.0-impact.md §5). Whether PNOA LiDAR actually carries classes 3-6 is UNCONFIRMED (v0.7.0-impact.md §6); SourceInfo.classes = () until stated and data_support checks the points at build (scenery.py:76-79).
+
 ## Counts
 
 - ADD: tools/pnoa_preprocessor/ package (~15 modules + pyproject.toml + config.example.yaml per the role ownerships in agent_policy.json :349-583), scripts/pnoa/ thin CLIs (8 per SPEC 7:277-287), tests/pnoa/** (fixtures + tests, count tbd by test-specialist), 3 provider modules.

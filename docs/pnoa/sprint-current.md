@@ -46,6 +46,13 @@ Human download (2026-12-08): 9 raw tiles in `raw/laz/` (frozen, SHA256SUMS): `PN
 | T-13 | code-reviewer | pnoa-director | 7, 16 | docs/pnoa/reviews/** | review T-12 vs D-0016 + ponytail: PASS, no blocking findings (docs/pnoa/reviews/T-12-pyproject.md) | done |
 | T-14 | spec-keeper | pnoa-director | 6, 12 | docs/pnoa/decisions-ledger.yaml | D-0029 appends `completes: D-0016` with check `tests/pnoa/test_packaging.py::test_preprocessor_pyproject_isolated`; views rebuilt (0 stale) | done |
 
+## Phase 2: pre-planning (ACR v0.7.0 merge impact)
+
+| T-id | Owner | Lead | Spec | Files | Acceptance | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| T-18 | repo-scout | pnoa-director | 6, 19 | docs/pnoa/recon/v0.7.0-impact.md | merge 712fbcc (parents 48d1839,c9cb560): diff first-parent vs merge for core/registry.py, process/pointcloud.py, core/laz.py + locate new terrain step using classified cloud (trees/buildings); state classes/fields ACR now needs from PointCloudProvider and any GridProvider/PointCloudProvider signature change, with file:line evidence | done |
+| T-19 | spec-keeper | pnoa-director | 6, 12 | docs/pnoa/implementation-map.md, docs/pnoa/decisions-ledger.yaml | implementation map + ledger updated for v0.7.0 impact (provider contracts/point-cloud fields); views rebuilt if ledger changed | done |
+
 ## Blocked / human
 
 | Item | Needed from the human | Status |

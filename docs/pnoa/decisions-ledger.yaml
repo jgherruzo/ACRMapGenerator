@@ -367,6 +367,29 @@
       "source": "human confirmation 2026-12-10 (sprint gate message); docs/pnoa/research/sources/tiles.md (licence/attribution section); D-0009.",
       "check": "closure_audit: phase-1-licence-confirmed",
       "status": "active"
+    },
+    {
+      "id": "D-0037",
+      "date": "2026-12-10",
+      "sprint": 0,
+      "decision": "ACRMapGenerator v0.7.0 (merge 712fbcc) contract facts binding our providers: no GridProvider or PointCloudProvider signature change (registry.py:149-151 fetch_bbox; :160-165 tiles/read_near byte-identical pre/post merge; core/laz.read(path)->Points signature unchanged at :39). KINDS gains \"landcover\" (registry.py:26); SourceInfo gains optional classes: tuple[int, ...] = () (registry.py:94-97); SourceInfo.density optional, 0 = unknown (v0.7.0-impact.md §4). New scenery step (process/scenery.py, pipeline.py:439-458) reads provider.read_near and needs Points x,y,z,classification: classes 2/8 ground, 3 low vegetation, 4/5 trees, 6 buildings; 7/18 noise filtered; density >= 4.0 pts/m2 via SourceInfo.density (scenery.py:36, 72-74; data_support :70-78). Intensity step (process/pointcloud.py:109-115) needs classification==2, last_return, x,y,intensity. Full Points (x,y,z,intensity,classification,last_return) satisfies both steps (core/copc.py:50-57); laz.py adds parallel selective decompression for formats 6-10, near() (:113-144) and resumable download() (:147-172); fetch_pointcloud(stage)->Path unchanged (pointcloud.py:81). Therefore sources/pointcloud/cordoba_pnoa.py must return full Points and declare SourceInfo.classes and density; landcover provider optional (v0.7.0-impact.md §5). PNOA LiDAR actually carrying classes 3-6 remains UNCONFIRMED (v0.7.0-impact.md §6).",
+      "source": "docs/pnoa/recon/v0.7.0-impact.md (T-18 recon of merge 712fbcc); src/acr_map_generator/core/registry.py:26, 94-97, 149-151, 160-165; process/scenery.py:36-41, 70-78; pipeline.py:439-458; process/pointcloud.py:109-115; core/laz.py:39, 113-144, 147-172; core/copc.py:50-57.",
+      "check": "pending",
+      "pending_task": "laz-specialist implements sources/pointcloud/cordoba_pnoa.py returning full Points (x,y,z,intensity,classification,last_return) and declaring SourceInfo.classes/density; tests assert read_near fields and density >= 4.0 pts/m2 (pytest node ids TBD - tests/pnoa does not exist yet, baseline.md:76)",
+      "status": "pending_check",
+      "scope": ["laz-specialist", "preprocess-lead"]
+    },
+    {
+      "id": "D-0038",
+      "date": "2026-12-11",
+      "sprint": 0,
+      "decision": "Completes D-0037: PNOA LiDAR actually carrying classes 3-6 is CONFIRMED (replaces UNCONFIRMED in D-0037). Point format: all 9 pilot LAZ are LAS 1.4 PDRF 8 (docs/pnoa/research/sources/inspection.md table header/rows and Aggregate; T-08, run_pnoa.sh inspect exit 0). ACR laz.read supports formats 0-10 and returns full Points x,y,z,intensity,classification,last_return (src/acr_map_generator/core/laz.py:4-5, 27-32, 39); core/copc.py:50-57 Points struct; COPC supports formats 6-10 (core/copc.py:169-170) - PDRF 8 covered. NPC02 semantics: CNIG catalogue, NPC02 basic edition = ground, vegetation, buildings, bridges, overlaps (docs/pnoa/research/sources/tiles.md ~25, lidar-tercera-cobertura). Measured histogram (inspection.md Full classification histogram per tile + Aggregate + Density): classes 1,2,3,4,5,6,7,9,12 present across tiles (extended 14,15,17,64,65,67,68,70 in subsets); class 2 in all 9 tiles, class 6 absent only in 323-4228, class 9 in 4 tiles; density 6.8-10.1 pts/m2 >= 4.0 on all tiles (D-0031). Consequence: sources/pointcloud/cordoba_pnoa.py must declare SourceInfo.classes including 2,3,4,5,6 (9/12/others observed) from NPC02 spec + measured histogram; PDRF 8 confirmed; full Points satisfiable for these LAZ. Does not weaken D-0031-D-0034.",
+      "completes": "D-0037",
+      "source": "docs/pnoa/research/sources/inspection.md (T-08; Full classification histogram per tile, Aggregate, Density; run_pnoa.sh inspect exit 0), docs/pnoa/research/sources/tiles.md ~25 (CNIG catalogue NPC02 = basic edition), src/acr_map_generator/core/laz.py:4-5, 27-32, 39, src/acr_map_generator/core/copc.py:50-57, 169-170, D-0031.",
+      "check": "pending",
+      "pending_task": "laz-specialist implements sources/pointcloud/cordoba_pnoa.py returning full Points (x,y,z,intensity,classification,last_return) declaring SourceInfo.classes including 2,3,4,5,6 (9/12/others observed) and density >= 4.0 pts/m2; tests assert read_near fields and density (pytest node ids TBD - tests/pnoa does not exist yet, baseline.md:76).",
+      "status": "pending_check",
+      "scope": ["laz-specialist", "preprocess-lead"]
     }
   ]
 }
