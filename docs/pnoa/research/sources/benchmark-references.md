@@ -1,7 +1,7 @@
 # Official Z benchmark references — Córdoba pilot (Espiel SS4)
 
 **Owner:** lidar-data-specialist (T-15p, Phase 1).  
-**Status:** draft for human confirmation. Every fact below is either verified from an official IGN/CNIG source (cited) or explicitly marked `UNCONFIRMED`. No tile ID, file name, vertex coordinate or elevation has been invented. Exact MDT sheet IDs and URLs are `UNCONFIRMED` until the human confirms them in the CNIG viewer.
+**Status:** the human downloaded the reference files on 2026-12-12; they are recorded in §8. Every fact below is either verified from an official IGN/CNIG source (cited) or explicitly marked `UNCONFIRMED`. No tile ID, file name, vertex coordinate or elevation has been invented. Whether the downloaded MDT02 files cover the corridor is `UNCONFIRMED` (§9).
 
 **Purpose:** provide an independent Z reference for the LiDAR corridor so geodesy-specialist (T-15) can check the PNOA orthometric heights against an official product or an official geodetic vertex. This document only lists and locates the reference data and the manual download procedure; it performs no geodesy interpretation and no comparison.
 
@@ -122,3 +122,94 @@ From the CNIG catalogue pages (quoted):
 | Attribution string for MDT / geodesy products | `UNCONFIRMED` | Human / CNIG metadata |
 
 No code is written or run by this task; the download is manual (SPEC 9.2).
+
+## 8. Provenance record of the downloaded reference files
+
+The human downloaded these files on **2026-12-12** (as reported in the T-15p sprint row and the download request; the date is not stored in the files) into `~/data/cordoba_pnoa/raw/elevation/` (`$PNOA_DATA_ROOT/raw/elevation/`). The SHA-256 values are those listed in `raw/elevation/SHA256SUMS`. They were **not recomputed by this agent** (the `sha256sum` command is not permitted in this role); they are quoted, not verified here.
+
+### 8.1 `088051.pdf` - IGN reseña of REGENTE vertex 88051 "Pino"
+
+| Field | Value |
+|---|---|
+| Source institution | IGN (Instituto Geográfico Nacional, Spain) |
+| Product | Reseña of REGENTE geodetic vertex 88051 "Pino", Espiel (Córdoba), MTN50 sheet 0880 |
+| Original file name | `088051.pdf` |
+| Location | `raw/elevation/088051.pdf` |
+| Official page / URL | https://www.ign.es/web/gds-vertices ; reseña PDF: https://datos-geodesia.ign.es/Red_Geodesica/Hoja0880/088051.pdf |
+| Download date (UTC) | 2026-12-12 (reported by the human) |
+| Acquisition / construction date | Vertex built 1984-06-01 (IGN API, §2.3) |
+| CRS | ETRS89, UTM zone 30 (published X/Y and lat/lon in §2.3) |
+| Vertical reference | Published ellipsoidal `alt_elip` 828.863 m and orthometric `alt_orto` 774.315 m (IGN API, §2.3); realization `UNCONFIRMED` (T-15) |
+| Licence / attribution | IGN/CNIG; see §6. Exact attribution string `UNCONFIRMED` |
+| Size | 1,246,136 bytes |
+| SHA-256 | `46da6378190d3c8444c3cc229ff25b01a6fdc2a7c20b3941757936f556403331` |
+
+The PDF's text could not be extracted (its content streams are compressed and no PDF text tool is permitted in this role), so the coordinates and altitudes above are the IGN API values already cited in §2.3, not values transcribed from this PDF.
+
+### 8.2 `MDT02-ETRS89-HU30-0880-3-COB2.tif`
+
+| Field | Value |
+|---|---|
+| Source institution | CNIG / IGN (Spain) |
+| Product | MDT02 - 2ª cobertura (PNOA-derived DTM), 2 m grid, COG |
+| Original file name | `MDT02-ETRS89-HU30-0880-3-COB2.tif` |
+| Location | `raw/elevation/MDT02-ETRS89-HU30-0880-3-COB2.tif` |
+| Official page / URL | https://centrodedescargas.cnig.es/CentroDescargas/modelo-digital-terreno-mdt02-segunda-cobertura (manual, interactive download: SPEC 9.2) |
+| Download date (UTC) | 2026-12-12 (reported by the human) |
+| Year / coverage | 2nd coverage 2015-2021 (CNIG, §2.1); download unit `0880-3`, huso 30, from the file name. Per-sheet acquisition year `UNCONFIRMED` (the downloader reports 2020) |
+| CRS | ETRS89 / UTM zone 30N (EPSG:25830 as stated in the download request; CNIG states ETRS89 for peninsular Spain; the GeoTIFF citation embedded in both files contains "UTM zone 30"/"30N") |
+| Vertical reference | Orthometric heights - "Alturas ortométricas" (CNIG, quoted in §2.1); geoid model/realization `UNCONFIRMED` (T-15) |
+| Resolution | 2 m (CNIG product statement; the file header was not read) |
+| Header bounds / nodata | `UNCONFIRMED` (§9) |
+| Licence / attribution | CNIG terms, CC-BY 4.0 compatible (§6). Exact attribution string `UNCONFIRMED` |
+| Size | 126,219,952 bytes |
+| SHA-256 | `5bde4a191c31e8e9be0fe12a60e3df11f1ff2e9de9ff43c39eaea70838fd474f` |
+
+### 8.3 `MDT02-ETRS89-HU30-0880-4-COB2.tif`
+
+Same source, product, CRS, vertical reference and licence as §8.2.
+
+| Field | Value |
+|---|---|
+| Original file name | `MDT02-ETRS89-HU30-0880-4-COB2.tif` |
+| Location | `raw/elevation/MDT02-ETRS89-HU30-0880-4-COB2.tif` |
+| Download date (UTC) | 2026-12-12 (reported by the human) |
+| Year / coverage | 2nd coverage 2015-2021 (CNIG, §2.1); download unit `0880-4`, huso 30, from the file name. Per-sheet acquisition year `UNCONFIRMED` (the downloader reports 2020) |
+| Header bounds / nodata | `UNCONFIRMED` (§9) |
+| Size | 130,128,971 bytes |
+| SHA-256 | `8482d6fd5c1ad790a6413449d465254b6aaab2033b5e0ed87714d55daa2974de` |
+
+## 9. Corridor coverage check (MDT02 reference tiles)
+
+**Status: BLOCKED - result `UNCONFIRMED`.**
+
+- Corridor bbox (EPSG:25830): E 322564-324852, N 4227948-4229458 (§3).
+- Required check: read each TIF header (bounds, CRS, resolution, nodata) with rasterio from the PNOA venv and intersect it with the corridor bbox.
+- Blocked by: this role may only run `bash scripts/agents/run_pnoa.sh inspect*` and `manifest*`; those subcommands accept only `.laz/.las` inputs (`tools/pnoa_preprocessor/src/pnoa_preprocessor/inspect.py`, `_TILE_SUFFIXES`), and no direct python/rasterio command is permitted. Per rule R3 I did not work around the permission.
+- Therefore: whether the two MDT02 tiles fully cover the corridor is `UNCONFIRMED`; no missing tile or sheet can be named or excluded, and none is guessed from the file names.
+- Owner: **raster-specialist** (raster tooling per `docs/pnoa/agent-roster.md`), or a human running the check.
+- To resolve it (with rasterio available, e.g. from the PNOA preprocessing venv configured in `scripts/agents/runner.env`):
+
+```python
+import rasterio
+corridor = (322564, 4227948, 324852, 4229458)  # E_min, N_min, E_max, N_max
+for p in ["/home/simulador/data/cordoba_pnoa/raw/elevation/MDT02-ETRS89-HU30-0880-3-COB2.tif",
+          "/home/simulador/data/cordoba_pnoa/raw/elevation/MDT02-ETRS89-HU30-0880-4-COB2.tif"]:
+    with rasterio.open(p) as ds:
+        print(p, ds.crs, ds.bounds, ds.res, ds.nodata)
+```
+
+Record each `bounds` and check whether the union of the two tiles contains the corridor bbox; any part outside is the gap, to be named by tile/sheet.
+
+## 10. Vertex "Pino" containment (arithmetic on measured values)
+
+Vertex Pino: X 324425.312, Y 4229643.118 (IGN API, §2.3).
+
+| Check | Reference extent (EPSG:25830) | Result |
+|---|---|---|
+| Tile 324-4230, easting (LAZ header, `inspection.md`) | 324000.0 - 324999.999 | inside: 425.312 m from the west edge, 574.687 m to the east edge |
+| Tile 324-4230, northing (LAZ header, `inspection.md`) | 4229000.0 - 4229999.999 | inside: 643.118 m from the south edge, 356.881 m to the north edge |
+| DTM extent, easting (T-21 real run, 3000 x 3000 grid) | 322000 - 325000 | inside: 2425.312 m from the west edge, 574.688 m to the east edge |
+| DTM extent, northing (T-21 real run) | 4227000 - 4230000 | inside: 2643.118 m from the south edge, 356.882 m to the north edge |
+
+Conclusion: the vertex lies inside tile 324-4230 and inside the DTM extent on both axes. The DTM extent equals the nine-tile LAZ union bounds in `inspection.md` (E 322000.0-324999.999, N 4227000.0-4229999.999) rounded to the grid edge.
