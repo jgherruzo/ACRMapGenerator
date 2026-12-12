@@ -26,12 +26,12 @@ export -f pnoa_run; export PNOA_RUN PNOA_VENV
 if [[ "$sub" == "fixtures" ]]; then
   # synthetic test fixtures live in the repo, not in the data root
   echo "+ pnoa_run python tests/pnoa/fixtures/make_fixtures.py $*"
-  exec timeout "${PNOA_TIMEOUT:-7200}" bash -c 'pnoa_run python tests/pnoa/fixtures/make_fixtures.py "$@"' _ "$@"
+  exec timeout </dev/null "${PNOA_TIMEOUT:-7200}" bash -c 'pnoa_run python tests/pnoa/fixtures/make_fixtures.py "$@"' _ "$@"
 fi
 
 LOG_DIR="$PNOA_DATA_ROOT/logs"; mkdir -p "$LOG_DIR"
 log="$LOG_DIR/$(date -u +%Y%m%dT%H%M%SZ)-$sub.log"
 echo "+ pnoa_run python -m pnoa_preprocessor.cli $sub --root <PNOA_DATA_ROOT> --config $PNOA_CONFIG $*  (log: $log)"
-timeout "${PNOA_TIMEOUT:-7200}" bash -c 'pnoa_run python -m pnoa_preprocessor.cli "$@"' _ "$sub" \
+timeout </dev/null "${PNOA_TIMEOUT:-7200}" bash -c 'pnoa_run python -m pnoa_preprocessor.cli "$@"' _ "$sub" \
   --root "$PNOA_DATA_ROOT" --config "$PNOA_CONFIG" "$@" 2>&1 | tee "$log"
 exit "${PIPESTATUS[0]}"

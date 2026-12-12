@@ -22,10 +22,10 @@ if [[ "$cmd" == "pipeline" ]]; then
   [[ -n "${ACR_PIPELINE_CMD:-}" ]] || { echo "run_acr.sh: ACR_PIPELINE_CMD not configured. BLOCKED: the human must set it after /recon." >&2; exit 3; }
   echo "+ $ACR_PIPELINE_CMD $*"
   # shellcheck disable=SC2086
-  exec timeout "${ACR_TIMEOUT:-7200}" bash -c "$ACR_PIPELINE_CMD \"\$@\"" _ "$@"
+  exec timeout </dev/null "${ACR_TIMEOUT:-7200}" bash -c "$ACR_PIPELINE_CMD \"\$@\"" _ "$@"
 fi
 
 [[ -n "${ACR_BUILD_CMD:-}" ]] || { echo "run_acr.sh: ACR_BUILD_CMD not configured. BLOCKED: the stage build runs on Windows; the human runs it or sets ACR_BUILD_CMD (e.g. via pwsh.exe interop)." >&2; exit 3; }
 echo "+ $ACR_BUILD_CMD $*"
 # shellcheck disable=SC2086
-exec timeout "${ACR_TIMEOUT:-7200}" bash -c "$ACR_BUILD_CMD \"\$@\"" _ "$@"
+exec timeout </dev/null "${ACR_TIMEOUT:-7200}" bash -c "$ACR_BUILD_CMD \"\$@\"" _ "$@"

@@ -45,4 +45,4 @@ fi
 echo "+ $runner python ${args[*]} $*"
 export -f acr_run pnoa_run
 export ACR_RUN PNOA_RUN ACR_VENV PNOA_VENV
-timeout "${TEST_TIMEOUT:-1800}" bash -c '"$0" python "$@"' "$runner" "${args[@]}" "$@"
+timeout </dev/null "${TEST_TIMEOUT:-1800}" bash -c '"$0" python "$@"' "$runner" "${args[@]}" "$@"
