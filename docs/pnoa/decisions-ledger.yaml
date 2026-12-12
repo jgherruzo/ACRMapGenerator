@@ -404,6 +404,17 @@
       "supersedes": [
         "D-0037"
       ]
+    },
+    {
+      "id": "D-0040",
+      "date": "2026-12-12",
+      "sprint": 0,
+      "decision": "DTM real run (T-21): interpolation = linear (scipy.interpolate.LinearNDInterpolator), chosen on measured held-out comparison per SPEC 9.4: RMSE linear 0.5384 m vs IDW 0.6939 m; MAE 0.2497 m, bias 0.0012 m, max abs err 23.23 m; n=20,048 test points, 100,285 ground points, seed 0, holdout 0.2. Resolution = 1.0 m fallback per D-0034 density rule: class-2 density 3.29-4.69 pts/m2 over 9 tiles; only 2 of 9 tiles (323-4230: 4.14, 324-4230: 4.69) reach >=4.0 pts/m2 for 0.5 m, 7 below -> 1.0 m, no upsampling. Output processed/terrain/dtm.tif: linear, 1.0 m, 3000x3000, EPSG:25830, 9,000,000 cells, 0 NoData. Vertical reference verified (orthometric EGM2008-REDNAP, D-0032). Applies to T-21 and T-22 (manifest).",
+      "source": "T-21 real DTM run, data root /home/simulador/data/cordoba_pnoa (dtm.tif and sidecar not readable from repo); docs/pnoa/verify/verify-2026-12-12-T-21.md:33-36; SPEC 9.4 (SPEC.md:379-395), SPEC 11 (SPEC.md:549-554); D-0031, D-0032, D-0034; seed/holdout defaults tools/pnoa_preprocessor/src/pnoa_preprocessor/dtm.py:41-42.",
+      "caveat": "docs/pnoa/verify/verify-2026-12-12-T-21.md:34,36 records the sidecar as method idw (executed) while recommending linear; the sidecar was not readable from this repo, so the executed interpolation of the present dtm.tif must be confirmed against the T-22 manifest.",
+      "check": "tests/pnoa/test_dtm.py::test_choose_resolution_mixed_tiles_use_conservative_fallback, tests/pnoa/test_dtm.py::test_compare_methods_measures_idw_and_linear_on_slope, tests/pnoa/test_dtm.py::test_run_writes_sidecar_with_decision_and_vertical_reference",
+      "status": "active",
+      "scope": ["preprocess-lead", "raster-specialist", "geodesy-specialist"]
     }
   ]
 }

@@ -23,6 +23,7 @@ outputs sorted by path, ``json.dumps(sort_keys=True, indent=2)``.
 from __future__ import annotations
 
 import copy
+import fnmatch
 import hashlib
 import json
 import sys
@@ -269,6 +270,30 @@ def _load_checksums(path: Path) -> dict[str, dict[str, str]]:
         by_path[target] = digest
         by_name.setdefault(Path(target).name, digest)
     return {"by_path": by_path, "by_name": by_name}
+
+
+def _merge_checksums(*checksums):
+    items = []
+    for c in checksums:
+        if isinstance(c, (list, tuple)):
+            items.extend(c)
+        elif c is not None:
+            items.append(c)
+    by_path = {}
+    by_name = {}
+    for c in items:
+        if not isinstance(c, dict):
+            continue
+        for k, v in (c.get("by_path") or {}).items():
+            by_path[k] = v
+        for k, v in (c.get("by_name") or {}).items():
+            by_name[k] = v
+    if not by_path and not by_name:
+        return None
+    return {"by_path": by_path, "by_name": by_name}
+
+
+merge_checksums = _merge_checksums
 
 
 def _lookup_checksum(
@@ -670,6 +695,15 @@ def _output_record(
     }
 
 
+def _is_skipped_output(path: Path) -> bool:
+    path = Path(path)
+    if fnmatch.fnmatch(path.name, "validation_report.*"):
+        return True
+    if path.name == "_testtmp":
+        return True
+    return "_testtmp" in path.parts
+
+
 def _collect_outputs(
     root: Path,
     parsed: dict[str, Any],
@@ -682,6 +716,8 @@ def _collect_outputs(
 
     def add(raw: str | Path, forced_type: str | None) -> None:
         path = Path(raw).expanduser()
+        if _is_skipped_output(path):
+            return
         key = _path_key(path)
         if key == out_key or key in seen:  # the manifest never hashes itself
             return
@@ -700,7 +736,11 @@ def _collect_outputs(
     if processed.is_dir():
         try:
             discovered = sorted(
-                (p for p in processed.rglob("*") if p.is_file()),
+                (
+                    p
+                    for p in processed.rglob("*")
+                    if p.is_file() and not _is_skipped_output(p)
+                ),
                 key=lambda p: _display_path(p, root),
             )
         except OSError as exc:
@@ -912,6 +952,19 @@ def run(root: Path, config: dict, argv: list[str]) -> int:
                 file=sys.stderr,
             )
             return 2
+    else:
+        candidates = [
+            root / "raw" / "SHA256SUMS",
+            root / "raw" / "elevation" / "SHA256SUMS",
+        ]
+        loaded = []
+        for cp in candidates:
+            if cp.is_file():
+                try:
+                    loaded.append(_load_checksums(cp))
+                except OSError:
+                    pass
+        checksums = _merge_checksums(*loaded)
 
     default_dir = root / "raw" / "laz"
     inputs = parsed["inputs"]

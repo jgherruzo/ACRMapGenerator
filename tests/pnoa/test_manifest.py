@@ -630,3 +630,172 @@ def test_raw_tile_unchanged_and_not_hashed(tmp_path):
     assert tile["sha256"] == "UNCONFIRMED"
     assert report["originals_immutable"] is True
     assert report["provenance"]["originals_immutable"] is True
+
+
+# ---------------------------------------------------------------------------
+# 10. Output discovery exclusions: validation_report.* and _testtmp.
+# ---------------------------------------------------------------------------
+
+
+def test_discovery_excludes_validation_report_and_testtmp(tmp_path):
+    _write_tile(tmp_path / "raw" / "laz", "tile")
+    metadata = tmp_path / "processed" / "metadata"
+    metadata.mkdir(parents=True)
+    (metadata / "validation_report.json").write_text(
+        '{"format": "validation"}\n', encoding="utf-8"
+    )
+    (metadata / "validation_report.md").write_text(
+        "# validation report\n", encoding="utf-8"
+    )
+    # A directory named _testtmp with a file inside it.
+    testtmp_dir = tmp_path / "processed" / "_testtmp"
+    testtmp_dir.mkdir(parents=True)
+    (testtmp_dir / "inner.txt").write_text("scratch\n", encoding="utf-8")
+    # A *file* named _testtmp (cannot share the processed/_testtmp path with
+    # the directory above, so it lives under metadata/ here; the literal
+    # processed/_testtmp file path is covered by the helper test below).
+    (metadata / "_testtmp").write_text("scratch file\n", encoding="utf-8")
+    # Positive control: a legitimate derived output is still discovered.
+    dtm_path = tmp_path / "processed" / "terrain" / "dtm.tif"
+    dtm_path.parent.mkdir(parents=True, exist_ok=True)
+    dtm_path.write_bytes(b"synthetic-dtm-bytes-for-manifest-hashing")
+
+    rc, out, err = _run(tmp_path)
+    assert rc == 0, err
+    report = json.loads(out)
+
+    assert report["errors"] == []
+    paths = [output["path"] for output in report["outputs"]]
+    assert paths == ["processed/terrain/dtm.tif"]
+    assert report["counts"] == {"inputs": 1, "outputs": 1}
+    for excluded in (
+        "processed/metadata/validation_report.json",
+        "processed/metadata/validation_report.md",
+        "processed/_testtmp/inner.txt",
+        "processed/metadata/_testtmp",
+    ):
+        assert excluded not in paths
+    # No reported output matches validation_report.* or sits under / is
+    # named _testtmp, whatever its folder.
+    for path in paths:
+        parts = Path(path).parts
+        assert not parts[-1].startswith("validation_report.")
+        assert "_testtmp" not in parts
+        assert parts[-1] != "_testtmp"
+
+
+def test_is_skipped_output_helper_edges():
+    # Literal file path processed/_testtmp (unreachable on disk at the same
+    # time as the processed/_testtmp/ directory used above).
+    assert manifest._is_skipped_output(Path("processed/_testtmp")) is True
+    assert manifest._is_skipped_output(Path("processed/_testtmp/inner.txt")) is True
+    assert manifest._is_skipped_output(Path("processed/metadata/_testtmp")) is True
+    assert (
+        manifest._is_skipped_output(Path("processed/metadata/validation_report.json"))
+        is True
+    )
+    assert (
+        manifest._is_skipped_output(Path("processed/metadata/validation_report.md"))
+        is True
+    )
+    assert (
+        manifest._is_skipped_output(Path("processed/terrain/validation_report.txt"))
+        is True
+    )
+    # Ordinary derived outputs are not skipped.
+    assert manifest._is_skipped_output(Path("processed/terrain/dtm.tif")) is False
+    assert manifest._is_skipped_output(Path("processed/metadata/manifest.json")) is False
+
+
+# ---------------------------------------------------------------------------
+# 11. Auto-detected SHA256SUMS (raw/ and raw/elevation/, merged) when
+#     --checksums is not given; UNCONFIRMED when neither file is present.
+# ---------------------------------------------------------------------------
+
+
+def test_autodetect_raw_sha256sums_by_basename(tmp_path):
+    tile = _write_tile(tmp_path / "raw" / "laz", "tile")
+    digest = "d" * 64
+    sums = tmp_path / "raw" / "SHA256SUMS"
+    sums.write_text(f"{digest}  {tile.name}\n", encoding="utf-8")
+    assert not (tmp_path / "raw" / "elevation" / "SHA256SUMS").exists()
+
+    # No --checksums: raw/SHA256SUMS is auto-detected, matched by basename.
+    rc, out, err = _run(tmp_path)
+    assert rc == 0, err
+    report = json.loads(out)
+
+    record = report["inputs"][0]
+    assert record["tile_id"] == "tile"
+    assert record["file"] == tile.name
+    assert record["checksum_sha256"] == digest
+    assert record["sha256"] == digest
+
+
+def test_autodetect_merges_raw_and_elevation_sha256sums(tmp_path):
+    tile_a = _write_tile(tmp_path / "raw" / "laz", "a")
+    tile_b = _write_tile(tmp_path / "raw" / "laz", "b")
+    digest_a = "a" * 64
+    digest_b = "b" * 64
+    (tmp_path / "raw" / "SHA256SUMS").write_text(
+        f"{digest_a}  {tile_a.name}\n", encoding="utf-8"
+    )
+    elevation_sums = tmp_path / "raw" / "elevation" / "SHA256SUMS"
+    elevation_sums.parent.mkdir(parents=True, exist_ok=True)
+    elevation_sums.write_text(f"{digest_b}  {tile_b.name}\n", encoding="utf-8")
+
+    # No --checksums: both candidate files are loaded and merged, so the
+    # digest that only lives in raw/elevation/SHA256SUMS still resolves.
+    rc, out, err = _run(tmp_path)
+    assert rc == 0, err
+    inputs = {tile["tile_id"]: tile for tile in json.loads(out)["inputs"]}
+
+    assert inputs["a"]["checksum_sha256"] == digest_a
+    assert inputs["a"]["sha256"] == digest_a
+    assert inputs["b"]["checksum_sha256"] == digest_b
+    assert inputs["b"]["sha256"] == digest_b
+
+
+def test_merge_checksums_helper_combines_by_path_and_by_name():
+    digest_a, digest_b, digest_e = "a" * 64, "b" * 64, "e" * 64
+    left = {
+        "by_path": {"raw/laz/a.laz": digest_a},
+        "by_name": {"a.laz": digest_a},
+    }
+    right = {
+        "by_path": {
+            "laz/b.laz": digest_b,
+            "elevation/dtm.tif": digest_e,
+        },
+        "by_name": {"b.laz": digest_b, "dtm.tif": digest_e},
+    }
+
+    merged = manifest._merge_checksums(left, right)
+
+    assert merged == {
+        "by_path": {
+            "raw/laz/a.laz": digest_a,
+            "laz/b.laz": digest_b,
+            "elevation/dtm.tif": digest_e,
+        },
+        "by_name": {"a.laz": digest_a, "b.laz": digest_b, "dtm.tif": digest_e},
+    }
+    # The public alias merges identically.
+    assert manifest.merge_checksums(left, right) == merged
+    # Nothing to merge -> None (the manifest then reports UNCONFIRMED).
+    assert manifest._merge_checksums() is None
+    assert manifest._merge_checksums(None, None) is None
+    assert manifest.merge_checksums(None) is None
+
+
+def test_autodetect_checksums_absent_remains_unconfirmed(tmp_path):
+    _write_tile(tmp_path / "raw" / "laz", "tile")
+    assert not (tmp_path / "raw" / "SHA256SUMS").exists()
+    assert not (tmp_path / "raw" / "elevation" / "SHA256SUMS").exists()
+
+    rc, out, err = _run(tmp_path)
+    assert rc == 0, err
+    record = json.loads(out)["inputs"][0]
+
+    assert record["checksum_sha256"] == "UNCONFIRMED"
+    assert record["sha256"] == "UNCONFIRMED"
