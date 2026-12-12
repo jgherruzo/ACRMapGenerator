@@ -60,7 +60,7 @@ Order: T-20 -> T-21 -> T-22 -> T-23 -> T-15 (DTM acceptance depends on T-15). Ea
 | T-18 | repo-scout | pnoa-director | 6, 19 | docs/pnoa/recon/v0.7.0-impact.md | merge 712fbcc (parents 48d1839,c9cb560): diff first-parent vs merge for core/registry.py, process/pointcloud.py, core/laz.py + locate new terrain step using classified cloud (trees/buildings); state classes/fields ACR now needs from PointCloudProvider and any GridProvider/PointCloudProvider signature change, with file:line evidence | done |
 | T-19 | spec-keeper | pnoa-director | 6, 12 | docs/pnoa/implementation-map.md, docs/pnoa/decisions-ledger.yaml | implementation map + ledger updated for v0.7.0 impact (provider contracts/point-cloud fields); views rebuilt if ledger changed | done |
 
-## Phase 3: Providers (integration-lead; provider-specialist writes src/acr_map_generator/sources/*/cordoba_pnoa.py)
+## Phase 3: Providers (integration-lead; provider-specialist writes src/acr_map_generator/sources/*/cordoba_pnoa.py) — PROVISIONAL: gate pending real DTM + T-15
 
 Order: T-30 (terrain) + T-31 (pointcloud) in parallel? No—director one task at a time; do terrain first then pointcloud. Each: impl (provider-specialist) + tests (test-specialist) + code-reviewer review. Canopy provider (D-0015) deferred: v0.7.0 scenery uses the point cloud, not a canopy raster (T-16 superseded); out of scope unless human requests.
 
