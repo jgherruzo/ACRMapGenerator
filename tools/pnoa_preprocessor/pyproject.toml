@@ -6,7 +6,11 @@ requires-python = ">=3.12"
 dependencies = [
     "acr-map-generator",
     "laspy",
+    "numpy",
+    "pyproj",
     "pyyaml",
+    "rasterio",
+    "scipy",
 ]
 
 [tool.uv.sources]

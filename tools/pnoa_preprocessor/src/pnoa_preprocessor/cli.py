@@ -7,8 +7,8 @@ The human-owned runner invokes::
 
 so ``<sub>`` is the first argument, ``--root``/``--config`` may appear in any
 order after it, and everything else is passed through to the subcommand.
-Only ``inspect`` is implemented today; the other subcommands are explicit
-"not implemented" stubs that exit 2 (never a fake success).
+Implemented subcommands run real logic; others are explicit "not implemented"
+stubs that exit 2 (never a fake success).
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ SUBCOMMANDS: tuple[str, ...] = (
     "compare",
 )
 
-_IMPLEMENTED: frozenset[str] = frozenset({"inspect"})
+_IMPLEMENTED: frozenset[str] = frozenset({"inspect", "index", "dtm", "manifest", "validate", "compare"})
 
 
 def _usage(stream) -> None:
@@ -123,9 +123,34 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         return 2
 
-    from .inspect import run as run_inspect
+    if subcommand == "inspect":
+        from .inspect import run as run_inspect
 
-    return run_inspect(root=root, config=config, argv=extra)
+        return run_inspect(root=root, config=config, argv=extra)
+
+    if subcommand == "dtm":
+        from .dtm import run as run_dtm
+
+        return run_dtm(root=root, config=config, argv=extra)
+
+    if subcommand == "manifest":
+        from .manifest import run as run_manifest
+
+        return run_manifest(root=root, config=config, argv=extra)
+
+    if subcommand == "validate":
+        from .validate import run as run_validate
+
+        return run_validate(root=root, config=config, argv=extra)
+
+    if subcommand == "compare":
+        from .compare import run as run_compare
+
+        return run_compare(root=root, config=config, argv=extra)
+
+    from .tile_index import run as run_index
+
+    return run_index(root=root, config=config, argv=extra)
 
 
 if __name__ == "__main__":

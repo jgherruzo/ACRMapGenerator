@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Thin CLI wrapper: `index` (not implemented yet; exits 2)."""
+"""Thin CLI wrapper: `index` (build raw-tile spatial index)."""
 from __future__ import annotations
 
 import sys

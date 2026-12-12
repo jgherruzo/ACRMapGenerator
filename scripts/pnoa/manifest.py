@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Thin CLI wrapper: `manifest` (not implemented yet; exits 2)."""
+"""Thin CLI wrapper for the `manifest` subcommand."""
 from __future__ import annotations
 
 import sys

@@ -12,7 +12,19 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 
-_PREPROCESSOR_DEPS = {"acr-map-generator", "laspy", "pyyaml"}
+_PREPROCESSOR_DEPS = {
+    "acr-map-generator",
+    "laspy",
+    "numpy",
+    "pyproj",
+    "pyyaml",
+    "rasterio",
+    "scipy",
+}
+# Dependencies that must never leak into the ACR runtime.  ``numpy``,
+# ``rasterio``, ``scipy`` and ``pyproj`` are already declared by ACR core (see
+# the root pyproject), so they are legitimate shared deps; ``_ROOT_CORE`` still
+# pins the ones the runtime must keep.
 _PREPROCESSOR_ONLY = {"laspy", "pyyaml", "pdal", "gdal"}
 _ROOT_CORE = {"numpy", "pyproj", "lazrs"}
 
@@ -44,7 +56,7 @@ def test_preprocessor_pyproject_isolated():
 
     deps = pre["project"]["dependencies"]
     assert _names(deps) == _PREPROCESSOR_DEPS
-    for forbidden in ("numpy", "pyproj", "pdal", "gdal"):
+    for forbidden in ("pdal", "gdal"):
         assert forbidden not in _names(deps)
 
     source = pre["tool"]["uv"]["sources"]["acr-map-generator"]

@@ -43,3 +43,18 @@ tools/**/obj/
 scripts/agents/runner.env
 tools/pnoa_preprocessor/config.local.yaml
 **/__oc_probe__*
+
+# PNOA Córdoba data root contents (raw/processed tiles, indices, rasters) are never committed
+raw/
+processed/
+metadata/
+*.las
+*.copc
+*.tif
+*.tiff
+*.geotiff
+data/
+cache/
+processed/
+*.vrt
+*.ovr

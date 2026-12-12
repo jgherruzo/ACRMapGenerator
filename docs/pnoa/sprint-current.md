@@ -25,7 +25,9 @@ Human download (2026-12-08): 9 raw tiles in `raw/laz/` (frozen, SHA256SUMS): `PN
 | T-04 | geodesy-specialist | pnoa-director | 4 | docs/pnoa/research/geodesy/adr-preliminary.md | PRELIMINARY ADR (officially documented sources only): horizontal EPSG:25830 cited; vertical UNCONFIRMED (EGM08 orthometric vs ETRS89/GRS80 ellipsoidal conflict documented) | done |
 | T-11 | spec-keeper | pnoa-director | 6, 12 | docs/pnoa/decisions-ledger.yaml, docs/pnoa/spec-changelog.md | ledger entry D-0028 registers the Phase1/2 reordering with source + pending check; views rebuilt (0 stale) | done |
 
-## Phase 2: Preprocessor (Part B rows pulled forward; run only AFTER the human download)
+## Phase 2: Preprocessor (scope min: DTM + tile index + manifest/validate; provider serves original LAZ via index. OUT: intensity raster, derived LAZ, DSM/CHM/canopy.)
+
+Order: T-20 -> T-21 -> T-22 -> T-23 -> T-15 (DTM acceptance depends on T-15). Each row: impl + test-specialist tests (parallel, max 2) + code-reviewer review. STOP: no `run_pnoa.sh dtm` on real data; T-20 index may run on the 9 real tiles (headers only).
 
 | T-id | Owner | Lead | Spec | Files | Acceptance | Status |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -39,12 +41,17 @@ Human download (2026-12-08): 9 raw tiles in `raw/laz/` (frozen, SHA256SUMS): `PN
 | T-09 | geodesy-specialist | pnoa-director | 4 | docs/pnoa/research/geodesy/adr.md | definitive ADR: horizontal EPSG:25830 header-confirmed; vertical verified = orthometric, EGM2008-REDNAP, cited IGN/CNIG NPC02 classification spec; in-file vertical CRS absent, benchmark QA pending (SPEC 15) | done |
 | T-10 | spec-keeper | pnoa-director | 6, 12 | docs/pnoa/decisions-ledger.yaml | D-0031 tile set, D-0032 CRS+vertical, D-0033 coverage, D-0034 resolutions, D-0035 completes D-0026; views rebuilt (0 stale) | done |
 | T-11 | spec-keeper | pnoa-director | 6, 12 | docs/pnoa/decisions-ledger.yaml | D-0028 phase reorder registered; spec-changelog + implementation-map note | done |
-| T-15 | geodesy-specialist | pnoa-director | 4, 15 | docs/pnoa/research/geodesy/** | BLOCKING for Phase 2 closure: independent Z benchmark vs official CNIG orthometric MDT or geodetic vertex in area + offset vs Copernicus at corridor edge; completes D-0032 | todo |
-| T-16 | raster-specialist | preprocess-lead | 10 | tools/pnoa_preprocessor/src/pnoa_preprocessor/{dtm,dsm,canopy,intensity}.py | Phase 2 raster modules + tests asserting SPEC 11 resolutions; completes D-0034 check; DTM resolution 0.5 vs 1.0 decided from ground-point density | todo |
-| T-17 | spec-keeper | pnoa-director | 6, 12 | docs/pnoa/decisions-ledger.yaml | D-0036 licence confirmed by human (FOM/2807/2015, CC BY 4.0 compatible); views rebuilt | done |
 | T-12 | preprocess-lead | pnoa-director | 7, 8, 16 | tools/pnoa_preprocessor/pyproject.toml | D-0016 fix applied: deps acr-map-generator (editable path ../..) + laspy + pyyaml; dev pytest>=9.2; uv_build; numpy/pyproj removed | done (76d9a23; scoped PASS, B-02 KNOWN-008) |
 | T-13 | code-reviewer | pnoa-director | 7, 16 | docs/pnoa/reviews/** | review T-12 vs D-0016 + ponytail: PASS, no blocking findings (docs/pnoa/reviews/T-12-pyproject.md) | done |
 | T-14 | spec-keeper | pnoa-director | 6, 12 | docs/pnoa/decisions-ledger.yaml | D-0029 appends `completes: D-0016` with check `tests/pnoa/test_packaging.py::test_preprocessor_pyproject_isolated`; views rebuilt (0 stale) | done |
+| T-20 | preprocess-lead | pnoa-director | 7, 9 | tools/pnoa_preprocessor/src/pnoa_preprocessor/tile_index.py, tests/pnoa/**, docs/pnoa/reviews/** | index of raw LAZ (bounds/CRS/route/checksum refs) for provider; no LAZ copy. Impl+tests done. Real 9-tile headers-only run exit 0 (79643751 pts, covered=true). Review finding 1 fixed (bounds_crs UNCONFIRMED when source CRS unknown); tests 42 passed; escalation approved (code-reviewer unavailable due to provider metadata). | done |
+| T-21 | preprocess-lead | pnoa-director | 10, 11 | tools/pnoa_preprocessor/src/pnoa_preprocessor/dtm.py, tests/pnoa/**, docs/pnoa/reviews/** | DTM class-2 only. Windowed+edge margin; never load 80M pts at once. Resolution by ground-point density (0.5 only if >=4 pts/m2 else 1.0 fallback); no upsampling. TIN/linear vs IDW comparison recorded. Impl+tests done; review PASS via escalation (code-reviewer unavailable; review content in task result, file not persisted due to access). Tests 42 passed. Acceptance depends on T-15. | done |
+| T-22 | preprocess-lead | pnoa-director | 7, 9 | tools/pnoa_preprocessor/src/pnoa_preprocessor/manifest.py, tests/pnoa/**, docs/pnoa/reviews/** | manifest (inputs sha256 refs, outputs, CRS, vertical ref status, resolution/fallback reason, provenance); originals immutable. Impl+tests done; review PASS via escalation. pnoa tests 60 passed. | done |
+| T-23 | preprocess-lead | pnoa-director | 9, 15 | tools/pnoa_preprocessor/src/pnoa_preprocessor/validate.py, tools/pnoa_preprocessor/src/pnoa_preprocessor/compare.py, tests/pnoa/**, docs/pnoa/reviews/** | validate: checksums/CRS/outputs; vertical unknown blocks production (D-0012/D-0013). compare.py: sample-point diffs, stats, Copernicus offset at corridor edge (for T-15). Impl+tests done; review via escalation. pnoa tests 66 passed. | done |
+| T-15p | lidar-data-specialist | pnoa-director | 4, 15 | docs/pnoa/research/sources/benchmark-references.md | Download list+procedure (like tiles.md) for official reference: CNIG orthometric MDT tile(s) covering corridor and/or IGN geodetic vertex in area; exact IDs/URLs UNCONFIRMED until human confirms; for human download. | todo |
+| T-15 | geodesy-specialist | pnoa-director | 4, 15 | docs/pnoa/research/geodesy/**, docs/pnoa/reports/** | BLOCKING: independent Z benchmark vs official CNIG orthometric MDT or geodetic vertex (human-downloaded per T-15p) + offset vs Copernicus at corridor edge using compare.py; geodesy interpretation. Completes D-0032. | todo (blocked on human ref + T-21 output) |
+| T-16 | raster-specialist | preprocess-lead | 10 | tools/pnoa_preprocessor/src/pnoa_preprocessor/{dsm,canopy,intensity}.py | SUPERSEDED by T-21 (DTM only). DSM/CHM/canopy/intensity OUT OF SCOPE (v0.7.0 needs no canopy raster; provider serves original LAZ). | superseded |
+| T-17 | spec-keeper | pnoa-director | 6, 12 | docs/pnoa/decisions-ledger.yaml | D-0036 licence confirmed by human (FOM/2807/2015, CC BY 4.0 compatible); views rebuilt | done |
 
 ## Phase 2: pre-planning (ACR v0.7.0 merge impact)
 
@@ -52,6 +59,17 @@ Human download (2026-12-08): 9 raw tiles in `raw/laz/` (frozen, SHA256SUMS): `PN
 | --- | --- | --- | --- | --- | --- | --- |
 | T-18 | repo-scout | pnoa-director | 6, 19 | docs/pnoa/recon/v0.7.0-impact.md | merge 712fbcc (parents 48d1839,c9cb560): diff first-parent vs merge for core/registry.py, process/pointcloud.py, core/laz.py + locate new terrain step using classified cloud (trees/buildings); state classes/fields ACR now needs from PointCloudProvider and any GridProvider/PointCloudProvider signature change, with file:line evidence | done |
 | T-19 | spec-keeper | pnoa-director | 6, 12 | docs/pnoa/implementation-map.md, docs/pnoa/decisions-ledger.yaml | implementation map + ledger updated for v0.7.0 impact (provider contracts/point-cloud fields); views rebuilt if ledger changed | done |
+
+## Phase 3: Providers (integration-lead; provider-specialist writes src/acr_map_generator/sources/*/cordoba_pnoa.py)
+
+Order: T-30 (terrain) + T-31 (pointcloud) in parallel? No—director one task at a time; do terrain first then pointcloud. Each: impl (provider-specialist) + tests (test-specialist) + code-reviewer review. Canopy provider (D-0015) deferred: v0.7.0 scenery uses the point cloud, not a canopy raster (T-16 superseded); out of scope unless human requests.
+
+| T-id | Owner | Lead | Spec | Files | Acceptance | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| T-30 | provider-specialist | integration-lead | 10.1, 19 | src/acr_map_generator/sources/terrain/cordoba_pnoa.py, sources/terrain/__init__.py, tests/pnoa/**, docs/pnoa/reviews/** | Terrain provider: GridProvider.fetch_bbox reads DTM GeoTIFF from processed/terrain, returns float32 GeoTIFF, coverage only where prepared data exist, no fallback; registers as cordoba_pnoa. Tests select by id. Review PASS via escalation. pnoa tests 78 passed. | done |
+| T-31 | provider-specialist | integration-lead | 10.3, 19 | src/acr_map_generator/sources/pointcloud/cordoba_pnoa.py, sources/pointcloud/__init__.py, tests/pnoa/**, docs/pnoa/reviews/** | Point-cloud provider: tiles() + read_near() over raw LAZ via tile index; returns full Points (x,y,z,intensity,classification,last_return); declares SourceInfo.classes (2,3,4,5,6) and density. Review PASS via escalation. pnoa tests 97 passed. | done |
+| T-32 | integration-lead | pnoa-director | 10.4, 13 | docs/pnoa/integration/**, .gitignore, tests/pnoa/** | Registration smoke: providers self-register, deterministic selection, non-Spanish route regression unchanged (V-04). Review PASS via escalation. pnoa tests 115 passed. | done |
+| T-33 | documentation-writer | integration-lead | 10 | docs/pnoa/guide/**, tools/pnoa_preprocessor/README.md | ACR integration guide + preprocessor README written. Review PASS (docs-only). | done |
 
 ## Blocked / human
 

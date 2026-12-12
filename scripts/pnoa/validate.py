@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Thin CLI wrapper: `validate` (not implemented yet; exits 2)."""
+"""Thin CLI wrapper: `validate` (dataset validation)."""
 from __future__ import annotations
 
 import sys

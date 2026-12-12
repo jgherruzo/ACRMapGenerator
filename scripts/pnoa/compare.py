@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Thin CLI wrapper: `compare` (not implemented yet; exits 2)."""
+"""Thin CLI wrapper: `compare` (DTM vs reference comparison)."""
 from __future__ import annotations
 
 import sys

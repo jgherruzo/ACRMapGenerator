@@ -390,6 +390,20 @@
       "pending_task": "laz-specialist implements sources/pointcloud/cordoba_pnoa.py returning full Points (x,y,z,intensity,classification,last_return) declaring SourceInfo.classes including 2,3,4,5,6 (9/12/others observed) and density >= 4.0 pts/m2; tests assert read_near fields and density (pytest node ids TBD - tests/pnoa does not exist yet, baseline.md:76).",
       "status": "pending_check",
       "scope": ["laz-specialist", "preprocess-lead"]
+    },
+    {
+      "id": "D-0039",
+      "date": "2026-12-11",
+      "sprint": 0,
+      "decision": "Supersedes D-0037 and restates it unchanged: D-0038 completed D-0037 but carries check 'pending' itself, so effective_ledger makes D-0037 active with check 'pending', which is not a known check (check_policy.py E_LEDGER: D-0037 active check 'pending' is not a known check). D-0037 and D-0038 are append-only and cannot be edited. D-0037's content (ACRMapGenerator v0.7.0 provider contract facts: registry.py:26, 94-97, 149-151, 160-165; scenery.py:36-41, 70-78; pipeline.py:439-458; pointcloud.py:109-115; laz.py:39, 113-144, 147-172; copc.py:50-57) remains valid and is restated unchanged here. The check cannot be a pytest node id yet: tests/pnoa does not exist and the laz-specialist cordoba_pnoa.py implementation (full Points, SourceInfo.classes/density) is still open, so the check stays pending pending that task.",
+      "source": "T-19c correction: check_policy.py E_LEDGER on D-0037; scripts/agents/check_policy.py effective_ledger propagates the completing entry's check onto the completed decision. D-0037 and D-0038 remain unedited per the append-only rule (R12).",
+      "check": "pending",
+      "pending_task": "laz-specialist implements sources/pointcloud/cordoba_pnoa.py returning full Points (x,y,z,intensity,classification,last_return) declaring SourceInfo.classes including 2,3,4,5,6 (9/12/others observed) and density >= 4.0 pts/m2; tests assert read_near fields and density (pytest node ids TBD - tests/pnoa does not exist yet, baseline.md:76)",
+      "status": "pending_check",
+      "scope": ["laz-specialist", "preprocess-lead"],
+      "supersedes": [
+        "D-0037"
+      ]
     }
   ]
 }
