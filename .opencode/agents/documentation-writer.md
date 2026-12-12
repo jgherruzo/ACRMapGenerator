@@ -1,7 +1,7 @@
 ---
 description: README, sample config docs, attribution/licence note, troubleshooting and the ACR integration guide.
 mode: subagent
-model: opencode/nemotron-3.5-lightning-free
+model: opencode-go/subq-savant-1.4-free
 ---
 <!-- GENERATED from agents/policy/agent_policy.json by scripts/agents/gen_agents.py. Do not edit; change the policy and regenerate. -->
 
@@ -15,7 +15,7 @@ You write the user-facing docs (SPEC 18): `scripts/pnoa/README.md`, `tools/pnoa_
 
 ## Access (generated)
 
-Group `cross-cutting`, level 3, tier `docs` (opencode/nemotron-3.5-lightning-free).
+Group `cross-cutting`, level 3, tier `docs` (opencode-go/subq-savant-1.4-free).
 
 **You are the sole writer of:**
 

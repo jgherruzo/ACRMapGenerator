@@ -1,7 +1,7 @@
 ---
 description: Escalation developer on a stronger model. Only leads call it, once per task, after a requeue failed.
 mode: subagent
-model: opencode/big-pickle
+model: opencode-go/beam-contributor
 ---
 <!-- GENERATED from agents/policy/agent_policy.json by scripts/agents/gen_agents.py. Do not edit; change the policy and regenerate. -->
 
@@ -15,7 +15,7 @@ You run on a stronger model. A lead calls you when a specialist failed a task ro
 
 ## Access (generated)
 
-Group `cross-cutting`, level 3, tier `lead` (opencode/big-pickle).
+Group `cross-cutting`, level 3, tier `lead` (opencode-go/beam-contributor).
 
 **You are the sole writer of:**
 

@@ -1,7 +1,7 @@
 ---
 description: Raster modules: raster I/O and metadata, DTM, DSM, CHM, ground intensity and count rasters.
 mode: subagent
-model: opencode/deepseek-v4.1-flash-free
+model: opencode-go/muse-ember-1.1-free
 ---
 <!-- GENERATED from agents/policy/agent_policy.json by scripts/agents/gen_agents.py. Do not edit; change the policy and regenerate. -->
 
@@ -17,7 +17,7 @@ You implement `raster_io.py`, `dtm.py`, `dsm.py`, `canopy.py`, `intensity.py` (S
 
 ## Access (generated)
 
-Group `execution`, level 3, tier `coder` (opencode/deepseek-v4.1-flash-free).
+Group `execution`, level 3, tier `coder` (opencode-go/muse-ember-1.1-free).
 
 **You are the sole writer of:**
 

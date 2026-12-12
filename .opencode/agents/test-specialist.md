@@ -1,7 +1,7 @@
 ---
 description: Synthetic LAS/LAZ/GeoTIFF fixtures and unit/integration tests under tests/pnoa. No network, no real PNOA data.
 mode: subagent
-model: opencode/deepseek-v4.1-flash-free
+model: opencode-go/muse-ember-1.1-free
 ---
 <!-- GENERATED from agents/policy/agent_policy.json by scripts/agents/gen_agents.py. Do not edit; change the policy and regenerate. -->
 
@@ -17,7 +17,7 @@ You own `tests/pnoa/` (SPEC 13): synthetic fixtures and the unit and integration
 
 ## Access (generated)
 
-Group `execution`, level 3, tier `coder` (opencode/deepseek-v4.1-flash-free).
+Group `execution`, level 3, tier `coder` (opencode-go/muse-ember-1.1-free).
 
 **You are the sole writer of:**
 

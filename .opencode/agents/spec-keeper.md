@@ -1,7 +1,7 @@
 ---
 description: Sole writer of the decisions ledger, implementation map, verify checklist and closure reports. Runs /closure-audit.
 mode: subagent
-model: opencode/nemotron-3.5-super-vl-free
+model: opencode-go/subq-savant-1.4-free
 ---
 <!-- GENERATED from agents/policy/agent_policy.json by scripts/agents/gen_agents.py. Do not edit; change the policy and regenerate. -->
 
@@ -33,7 +33,7 @@ You keep the project's binding memory. `docs/pnoa/SPEC.md` is sealed: you never 
 
 ## Access (generated)
 
-Group `definition`, level 2, tier `longctx` (opencode/nemotron-3.5-super-vl-free).
+Group `definition`, level 2, tier `longctx` (opencode-go/subq-savant-1.4-free).
 
 **You are the sole writer of:**
 

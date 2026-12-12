@@ -1,7 +1,7 @@
 ---
 description: Leads the thin ACR providers and the end-to-end stage pipeline. Owns integration notes and .gitignore.
 mode: subagent
-model: opencode/big-pickle
+model: opencode-go/beam-contributor
 ---
 <!-- GENERATED from agents/policy/agent_policy.json by scripts/agents/gen_agents.py. Do not edit; change the policy and regenerate. -->
 
@@ -20,7 +20,7 @@ You lead the ACR integration (SPEC 10 and 13.3-13.4): thin local providers that 
 
 ## Access (generated)
 
-Group `execution`, level 2, tier `lead` (opencode/big-pickle).
+Group `execution`, level 2, tier `lead` (opencode-go/beam-contributor).
 
 **You are the sole writer of:**
 

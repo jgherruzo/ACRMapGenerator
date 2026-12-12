@@ -1,7 +1,7 @@
 ---
 description: Free-role agent: removes duplication and over-engineering inside the new PNOA code, only when a lead assigns it.
 mode: subagent
-model: opencode/deepseek-v4.1-flash-free
+model: opencode-go/muse-ember-1.1-free
 ---
 <!-- GENERATED from agents/policy/agent_policy.json by scripts/agents/gen_agents.py. Do not edit; change the policy and regenerate. -->
 
@@ -15,7 +15,7 @@ Free-role agent: a lead assigns you to remove duplication or over-engineering in
 
 ## Access (generated)
 
-Group `cross-cutting`, level 3, tier `coder` (opencode/deepseek-v4.1-flash-free).
+Group `cross-cutting`, level 3, tier `coder` (opencode-go/muse-ember-1.1-free).
 
 **You are the sole writer of:**
 

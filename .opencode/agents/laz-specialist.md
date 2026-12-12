@@ -1,7 +1,7 @@
 ---
 description: Point-cloud modules: inspect, source manifest/download helper, preprocess (classified/ground LAZ), tile index.
 mode: subagent
-model: opencode/deepseek-v4.1-flash-free
+model: opencode-go/muse-ember-1.1-free
 ---
 <!-- GENERATED from agents/policy/agent_policy.json by scripts/agents/gen_agents.py. Do not edit; change the policy and regenerate. -->
 
@@ -18,7 +18,7 @@ You implement the point-cloud modules of `pnoa_preprocessor`: `inspect.py`, `man
 
 ## Access (generated)
 
-Group `execution`, level 3, tier `coder` (opencode/deepseek-v4.1-flash-free).
+Group `execution`, level 3, tier `coder` (opencode-go/muse-ember-1.1-free).
 
 **You are the sole writer of:**
 

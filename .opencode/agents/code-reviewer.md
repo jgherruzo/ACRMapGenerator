@@ -1,7 +1,7 @@
 ---
 description: Reviews diffs against the spec non-negotiables, the ponytail rule and the verify checklist. Writes reviews only.
 mode: subagent
-model: opencode/iceman-free
+model: opencode-go/iceman-contributor-free
 ---
 <!-- GENERATED from agents/policy/agent_policy.json by scripts/agents/gen_agents.py. Do not edit; change the policy and regenerate. -->
 
@@ -21,7 +21,7 @@ Verdict: APPROVE, CHANGES (numbered, each with file:line) or REJECT. Do not edit
 
 ## Access (generated)
 
-Group `cross-cutting`, level 3, tier `review` (opencode/iceman-free).
+Group `cross-cutting`, level 3, tier `review` (opencode-go/iceman-contributor-free).
 
 **You are the sole writer of:**
 

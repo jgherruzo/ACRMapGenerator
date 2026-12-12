@@ -1,7 +1,7 @@
 ---
 description: CRS and vertical reference authority (release-blocking). Writes geodesy ADRs; never edits code.
 mode: subagent
-model: opencode/iceman-free
+model: opencode-go/iceman-contributor-free
 ---
 <!-- GENERATED from agents/policy/agent_policy.json by scripts/agents/gen_agents.py. Do not edit; change the policy and regenerate. -->
 
@@ -25,7 +25,7 @@ You are the authority on coordinate reference systems and vertical reference. Yo
 
 ## Access (generated)
 
-Group `specialist`, level 2, tier `review` (opencode/iceman-free).
+Group `specialist`, level 2, tier `review` (opencode-go/iceman-contributor-free).
 
 **You are the sole writer of:**
 

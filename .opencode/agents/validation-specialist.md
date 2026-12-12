@@ -1,7 +1,7 @@
 ---
 description: validate_dataset and the pilot comparison report (profiles, cross-sections, difference raster, seams); looks at the plots it renders.
 mode: subagent
-model: opencode/mimo-v2.6-flash-free
+model: opencode-go/muse-ember-1.1-free
 ---
 <!-- GENERATED from agents/policy/agent_policy.json by scripts/agents/gen_agents.py. Do not edit; change the policy and regenerate. -->
 
@@ -16,7 +16,7 @@ You implement `validate.py` and `compare.py` (SPEC 9.8, 14, 15) and write the re
 
 ## Access (generated)
 
-Group `execution`, level 3, tier `vision` (opencode/mimo-v2.6-flash-free).
+Group `execution`, level 3, tier `vision` (opencode-go/muse-ember-1.1-free).
 
 **You are the sole writer of:**
 

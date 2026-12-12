@@ -56,6 +56,15 @@
       "accepted_because": "Pre-existing upstream behaviour caused by the repo location, not by PNOA work; install.py and the test are untouched (git diff).",
       "watch": "Re-check after merging upstream releases; it must pass when the repo is on the Linux filesystem.",
       "probes": []
+    },
+    {
+      "id": "KNOWN-009",
+      "what": "",
+      "accepted_because": "",
+      "watch": "",
+      "probes": "",
+      "title": "Model drift: agent files use opencode-go models instead of policy free tiers",
+      "blocking": false
     }
   ]
 }

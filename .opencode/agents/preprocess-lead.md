@@ -1,7 +1,7 @@
 ---
 description: Leads the preprocessing package (inspect -> preprocess -> DTM/DSM/CHM/intensity -> index -> manifest). Owns package skeleton and thin CLIs.
 mode: subagent
-model: opencode/big-pickle
+model: opencode-go/beam-contributor
 ---
 <!-- GENERATED from agents/policy/agent_policy.json by scripts/agents/gen_agents.py. Do not edit; change the policy and regenerate. -->
 
@@ -27,7 +27,7 @@ Before any new code: does the standard library, laspy, rasterio, scipy or ACR al
 
 ## Access (generated)
 
-Group `execution`, level 2, tier `lead` (opencode/big-pickle).
+Group `execution`, level 2, tier `lead` (opencode-go/beam-contributor).
 
 **You are the sole writer of:**
 

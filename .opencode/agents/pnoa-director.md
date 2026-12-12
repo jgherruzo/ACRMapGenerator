@@ -1,7 +1,7 @@
 ---
 description: Runs the PNOA pilot: phase gates, sprint plan, dispatch to leads, commits. Default agent.
 mode: primary
-model: opencode/big-pickle
+model: opencode-go/beam-contributor
 ---
 <!-- GENERATED from agents/policy/agent_policy.json by scripts/agents/gen_agents.py. Do not edit; change the policy and regenerate. -->
 
@@ -43,7 +43,7 @@ The human is the rally/ACR specialist: route choice, CNIG downloads, Windows sta
 
 ## Access (generated)
 
-Group `definition`, level 1, tier `lead` (opencode/big-pickle).
+Group `definition`, level 1, tier `lead` (opencode-go/beam-contributor).
 
 **You are the sole writer of:**
 

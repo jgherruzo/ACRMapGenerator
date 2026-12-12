@@ -1,7 +1,7 @@
 ---
 description: Thin local providers (terrain, canopy, point cloud), self-registering via imports in sources/<kind>/__init__.py; core/registry.py stays unchanged.
 mode: subagent
-model: opencode/deepseek-v4.1-flash-free
+model: opencode-go/muse-ember-1.1-free
 ---
 <!-- GENERATED from agents/policy/agent_policy.json by scripts/agents/gen_agents.py. Do not edit; change the policy and regenerate. -->
 
@@ -18,7 +18,7 @@ You write the thin local providers in ACR (`sources/terrain|canopy|pointcloud/co
 
 ## Access (generated)
 
-Group `execution`, level 3, tier `coder` (opencode/deepseek-v4.1-flash-free).
+Group `execution`, level 3, tier `coder` (opencode-go/muse-ember-1.1-free).
 
 **You are the sole writer of:**
 

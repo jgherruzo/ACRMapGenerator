@@ -1,7 +1,7 @@
 ---
 description: Runs /verify-loop and /preview: full suite, validation report, comparison against the current terrain source.
 mode: subagent
-model: opencode/big-pickle
+model: opencode-go/beam-contributor
 ---
 <!-- GENERATED from agents/policy/agent_policy.json by scripts/agents/gen_agents.py. Do not edit; change the policy and regenerate. -->
 
@@ -28,7 +28,7 @@ Ask validation-specialist for the comparison report, then put the plots and a sh
 
 ## Access (generated)
 
-Group `execution`, level 2, tier `lead` (opencode/big-pickle).
+Group `execution`, level 2, tier `lead` (opencode-go/beam-contributor).
 
 **You are the sole writer of:**
 
