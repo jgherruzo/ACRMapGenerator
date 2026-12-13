@@ -11,7 +11,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
-SUBCOMMANDS="inspect manifest preprocess dtm dsm canopy intensity index validate compare fixtures"
+SUBCOMMANDS="inspect manifest preprocess dtm dsm canopy intensity index validate compare fixtures seams"
 sub="${1:-}"; shift || true
 [[ " $SUBCOMMANDS " == *" $sub "* ]] || { echo "usage: run_pnoa.sh {${SUBCOMMANDS// /|}} [args]" >&2; exit 2; }
 for a in "$@"; do [[ "$a" == "--probe" ]] && { echo "run_pnoa.sh: probe ok ($sub)"; exit 0; }; done
