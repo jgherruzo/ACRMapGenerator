@@ -30,9 +30,10 @@ SUBCOMMANDS: tuple[str, ...] = (
     "index",
     "validate",
     "compare",
+    "seams",
 )
 
-_IMPLEMENTED: frozenset[str] = frozenset({"inspect", "index", "dtm", "manifest", "validate", "compare"})
+_IMPLEMENTED: frozenset[str] = frozenset({"inspect", "index", "dtm", "manifest", "validate", "compare", "seams"})
 
 
 def _usage(stream) -> None:
@@ -147,6 +148,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         from .compare import run as run_compare
 
         return run_compare(root=root, config=config, argv=extra)
+
+    if subcommand == "seams":
+        from .seams import run as run_seams
+
+        return run_seams(root=root, config=config, argv=extra)
 
     from .tile_index import run as run_index
 

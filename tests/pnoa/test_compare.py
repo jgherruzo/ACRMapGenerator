@@ -14,6 +14,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import math
 from pathlib import Path
 
 import pytest
@@ -185,3 +186,158 @@ def test_missing_reference_exits_2(tmp_path):
     assert "reference" in err.lower()
     assert "not found" in err.lower()
     assert not out_path.exists()
+
+
+# ---------------------------------------------------------------------------
+# Worst points (T-15b): present, sorted by |diff|, finite slope.
+# ---------------------------------------------------------------------------
+
+
+def _write_raster_at(path, data, origin_x, origin_y):
+    """Write a float32 EPSG:25830 GeoTIFF with the given top-left origin."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    arr = np.asarray(data, dtype=np.float32)
+    height, width = arr.shape
+    profile = {
+        "driver": "GTiff",
+        "dtype": "float32",
+        "nodata": _NODATA,
+        "width": width,
+        "height": height,
+        "count": 1,
+        "crs": f"EPSG:{_EPSG}",
+        "transform": rasterio.transform.from_origin(origin_x, origin_y, 10.0, 10.0),
+    }
+    with rasterio.open(path, "w", **profile) as ds:
+        ds.write(arr, 1)
+    return path
+
+
+def test_worst_points_present_sorted_slope_finite(tmp_path):
+    rows, cols = np.mgrid[0:_HEIGHT, 0:_WIDTH]
+    reference = 100.0 + cols + 10.0 * rows
+    dtm = reference + _OFFSET_M
+    # One interior cell deviates by +100 m instead of the usual +2 m.
+    dtm[3, 4] = reference[3, 4] + 100.0
+    folder = tmp_path / "processed" / "terrain"
+    dtm_path = _write_raster(folder / "dtm.tif", dtm)
+    ref_path = _write_raster(folder / "reference.tif", reference)
+    out_path = tmp_path / "processed" / "metadata" / "comparison_report.json"
+
+    rc, out, err = _run(
+        tmp_path,
+        argv=(
+            "--dtm", str(dtm_path),
+            "--reference", str(ref_path),
+            "--out", str(out_path),
+            "--samples", "5",
+            "--worst", "5",
+        ),
+    )
+    assert rc == 0, err
+    assert err == ""
+    report = json.loads(out)
+
+    worst = report["worst_points"]
+    assert isinstance(worst, list)
+    assert 1 <= len(worst) <= 5
+
+    abs_diffs = [abs(point["diff_m"]) for point in worst]
+    assert abs_diffs == sorted(abs_diffs, reverse=True)
+
+    for point in worst:
+        assert {"x", "y", "dtm_m", "reference_m", "diff_m", "slope_m_per_m"} <= set(
+            point
+        )
+        assert math.isfinite(point["slope_m_per_m"])
+        assert point["dtm_m"] == pytest.approx(
+            point["reference_m"] + point["diff_m"]
+        )
+
+    # The planted +100 m outlier dominates the worst-points list.
+    assert worst[0]["diff_m"] == pytest.approx(100.0)
+
+
+def test_worst_zero_omits_points(tmp_path):
+    """Without --worst (default 0) no worst points are returned."""
+    dtm_path, ref_path = _aligned_pair(tmp_path / "processed" / "terrain")
+    out_path = tmp_path / "processed" / "metadata" / "comparison_report.json"
+
+    rc, out, err = _run(
+        tmp_path,
+        argv=(
+            "--dtm", str(dtm_path),
+            "--reference", str(ref_path),
+            "--out", str(out_path),
+            "--samples", "5",
+        ),
+    )
+    assert rc == 0, err
+    assert err == ""
+    report = json.loads(out)
+
+    assert report["worst_points"] == []
+    assert report["worst_points_returned"] == 0
+    assert report["worst_points_requested"] == 0
+
+
+def test_worst_negative_exits_2(tmp_path):
+    dtm_path, ref_path = _aligned_pair(tmp_path / "processed" / "terrain")
+    out_path = tmp_path / "processed" / "metadata" / "comparison_report.json"
+
+    rc, out, err = _run(
+        tmp_path,
+        argv=(
+            "--dtm", str(dtm_path),
+            "--reference", str(ref_path),
+            "--out", str(out_path),
+            "--worst", "-1",
+        ),
+    )
+
+    assert rc == 2
+    assert out.strip() == ""
+    assert "worst" in err.lower()
+    assert not out_path.exists()
+
+
+def test_multiple_references_mosaic(tmp_path):
+    rows, cols = np.mgrid[0:_HEIGHT, 0:_WIDTH]
+    reference = 100.0 + cols + 10.0 * rows
+    dtm = reference + _OFFSET_M
+    folder = tmp_path / "processed" / "terrain"
+    dtm_path = _write_raster(folder / "dtm.tif", dtm)
+    # Two reference tiles covering the left and right halves.
+    left_path = _write_raster_at(
+        folder / "reference_left.tif", reference[:, :4], 0.0, 80.0
+    )
+    right_path = _write_raster_at(
+        folder / "reference_right.tif", reference[:, 4:], 40.0, 80.0
+    )
+    out_path = tmp_path / "processed" / "metadata" / "comparison_report.json"
+
+    rc, out, err = _run(
+        tmp_path,
+        argv=(
+            "--dtm", str(dtm_path),
+            "--reference", str(left_path), str(right_path),
+            "--out", str(out_path),
+            "--samples", "5",
+            "--worst", "5",
+        ),
+    )
+    assert rc == 0, err
+    assert err == ""
+    report = json.loads(out)
+
+    assert isinstance(report["reference"], list)
+    assert len(report["reference"]) == 2
+    assert report["valid_pixels"] == _WIDTH * _HEIGHT
+    assert report["difference"]["mean"] == pytest.approx(_OFFSET_M)
+    assert report["difference"]["min"] == pytest.approx(_OFFSET_M)
+    assert report["difference"]["max"] == pytest.approx(_OFFSET_M)
+    worst = report["worst_points"]
+    assert isinstance(worst, list)
+    assert 1 <= len(worst) <= 5
+    for point in worst:
+        assert point["diff_m"] == pytest.approx(_OFFSET_M)

@@ -415,6 +415,17 @@
       "check": "tests/pnoa/test_dtm.py::test_choose_resolution_mixed_tiles_use_conservative_fallback, tests/pnoa/test_dtm.py::test_compare_methods_measures_idw_and_linear_on_slope, tests/pnoa/test_dtm.py::test_run_writes_sidecar_with_decision_and_vertical_reference",
       "status": "active",
       "scope": ["preprocess-lead", "raster-specialist", "geodesy-specialist"]
+    },
+    {
+      "id": "D-0041",
+      "date": "2026-12-13",
+      "sprint": 0,
+      "decision": "DTM acceptance and Phase 2 gate (T-15): DTM (linear, 1.0 m, EPSG:25830, orthometric EGM2008-REDNAP, Z preserved, no transform; D-0040) ACCEPTED FOR PILOT with documented limitations, NOT for production. Acceptance thresholds (justified by PNOA 2nd/3rd coverage accuracy): |bias| <= 0.30 m, RMSE <= 0.40 m, p95 |diff| <= 0.60 m, max |diff| <= 1.20 m (or every exceedance traceable to a documented cause), seam mean jump <= 0.20 m and no single seam jump > 1.20 m unexplained; vertical reference must remain verified. Observed DTM vs MDT02: bias +0.306 m, RMSE 0.370 m, p95 0.609 m, max 7.87 m; the 10 worst points are construction/earthwork (one 357 px raised fill/platform cluster, x 323175-323197, y 4228886-4228911, class-6 building points present), not seams (none on a 512/tile boundary) or vegetation. Production stays blocked until the 10 worst points and the MDT02 header/realization are investigated. Phase 2 gate (proposal): DTM accepted for pilot, providers T-30/T-31 may proceed, production still blocked pending T-15 Z benchmark completion (vertex 88051 Pino is not usable as ground control: alt_orto 774.315 m is the base of the pillar on a base block, not terrain; MDT02 realization unconfirmed). T-15 remains in progress until geodesy-specialist confirms or refutes the +0.306 m bias. Vertex 88051 Pino supports the orthometric realization (alt_elip - alt_orto = 828.863 - 774.315 = 54.548 m ~ EGM2008-REDNAP). vertical_reference_status remains verified (D-0032).",
+      "source": "docs/pnoa/research/geodesy/vertex-088051-pino.md (T-15 part 2: inputs §0 lines 7-12, vertex check lines 27-29, bias lines 33-39, acceptance decision/thresholds lines 41-71, vertical status lines 73-75); docs/pnoa/research/geodesy/t15-part4-worst-points.md (T-15 part 4: worst-points table lines 36-47, classification line 51, seam check lines 53-57); T-15b real run comparison_report_union.json (bias +0.306, RMSE 0.370, p95 0.609, max 7.87 m) as reported in the T-15b row of docs/pnoa/sprint-current.md; D-0032, D-0040.",
+      "check": "pending",
+      "pending_task": "T-15 (geodesy-specialist): confirm or refute the +0.306 m bias and the MDT02 realization, then add the acceptance-threshold check (bias/RMSE/p95/max/seam) to tests/pnoa compare/seams tests or docs/pnoa/verify-checklist.md; production unblock requires closing the 10 worst points and MDT02 header/realization investigation.",
+      "status": "pending_check",
+      "scope": ["geodesy-specialist", "preprocess-lead", "validation-specialist", "provider-specialist", "raster-specialist"]
     }
   ]
 }
