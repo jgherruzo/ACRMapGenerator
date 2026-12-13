@@ -20,7 +20,9 @@ inconsistent or non-25830 CRS is an error, never a guess.
 from __future__ import annotations
 
 import json
+import os
 import sys
+import time
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
@@ -83,14 +85,21 @@ _VERTICAL_TAG_NOTE = (
 )
 
 
+def _progress(message: str) -> None:
+    """Optional progress line on stderr (set PNOA_DTM_PROGRESS=1 to enable)."""
+    if os.environ.get("PNOA_DTM_PROGRESS"):
+        print(f"[dtm] {message}", file=sys.stderr, flush=True)
+
+
 def _usage() -> str:
     return (
         "usage: python -m pnoa_preprocessor.cli dtm "
         "[--out PATH] [--resolution 0.5|1.0] [--method idw|linear] "
         "[--compare-methods] [--window-cells N] [--margin-cells N] "
         "[--ground-class N ...] [--chunk-size N] [--idw-power F] [--idw-k N] "
-        "[--max-gap-m F] [--seed N] [--holdout-fraction F] "
+        "[--max-gap-m F] [--seed N] [--holdout-fraction F] [--jobs N] "
         "[tile-or-directory ...]\n"
+        "  --jobs N (default 1; 0/negative uses CPU count)\n"
         "  defaults to <data_root>/raw/laz/*.laz and *.las, out "
         "<data_root>/processed/terrain/dtm.tif"
     )
@@ -113,6 +122,7 @@ def _parse_args(argv: list[str]) -> dict[str, Any] | None:
         "max_gap_m": None,
         "seed": _DEFAULT_SEED,
         "holdout_fraction": _DEFAULT_HOLDOUT_FRACTION,
+        "jobs": 1,
     }
     value_options = {
         "--out",
@@ -127,6 +137,7 @@ def _parse_args(argv: list[str]) -> dict[str, Any] | None:
         "--max-gap-m",
         "--seed",
         "--holdout-fraction",
+        "--jobs",
     }
     key_for = lambda token: token[2:].replace("-", "_")  # noqa: E731
     i = 0
@@ -168,6 +179,8 @@ def _parse_args(argv: list[str]) -> dict[str, Any] | None:
             options["idw_k"] = int(value)
         elif key == "seed":
             options["seed"] = int(value)
+        elif key == "jobs":
+            options["jobs"] = int(value)
         else:  # --out, --resolution, --method, --idw-power, --max-gap-m, --holdout-fraction
             options[key] = value
 
@@ -691,6 +704,100 @@ def _software_versions() -> dict[str, str]:
     return versions
 
 
+def _process_one_window(
+    min_x: float,
+    min_y: float,
+    max_x: float,
+    max_y: float,
+    resolution: float,
+    row_off: int,
+    col_off: int,
+    window_h: int,
+    window_w: int,
+    margin_cells: int,
+    infos: Sequence[dict[str, Any]],
+    ground_codes: np.ndarray,
+    chunk_size: int,
+    method: str,
+    idw_power: float,
+    idw_k: int,
+    effective_gap_m: float | None,
+) -> dict[str, Any]:
+    """Process one DTM window without touching the destination raster.
+
+    Reads ground points in the (margin-expanded) window bbox via
+    ``_read_ground_points``, interpolates cell-centre values, and returns the
+    float32 output block plus deterministic per-window statistics. The caller
+    is responsible for writing ``output`` and aggregating stats in row-major
+    order, which keeps multi-threaded runs byte-identical to sequential ones.
+    """
+    core_min_x = min_x + col_off * resolution
+    core_max_x = min_x + (col_off + window_w) * resolution
+    core_max_y = max_y - row_off * resolution
+    core_min_y = max_y - (row_off + window_h) * resolution
+
+    margin = margin_cells * resolution
+    read_bbox = {
+        "min_x": max(min_x, core_min_x - margin),
+        "min_y": max(min_y, core_min_y - margin),
+        "max_x": min(max_x, core_max_x + margin),
+        "max_y": min(max_y, core_max_y + margin),
+    }
+    xs, ys, zs = _read_ground_points(infos, ground_codes, read_bbox, chunk_size)
+    ground_points_considered = int(zs.size)
+    windows_without_ground = 1 if zs.size == 0 else 0
+
+    cols = np.arange(col_off, col_off + window_w)
+    rows = np.arange(row_off, row_off + window_h)
+    query_x = min_x + (cols + 0.5) * resolution
+    query_y = max_y - (rows + 0.5) * resolution
+    grid_x, grid_y = np.meshgrid(query_x, query_y)
+    query_xy = np.column_stack((grid_x.ravel(), grid_y.ravel()))
+
+    if zs.size == 0:
+        prediction = np.full(query_xy.shape[0], np.nan, dtype=float)
+    elif method == "linear":
+        prediction = _linear_interpolate(np.column_stack((xs, ys)), zs, query_xy)
+    else:
+        prediction = _idw_interpolate(
+            np.column_stack((xs, ys)),
+            zs,
+            query_xy,
+            power=idw_power,
+            k=idw_k,
+            max_gap_m=effective_gap_m,
+        )
+
+    block = prediction.reshape(window_h, window_w)
+    finite = np.isfinite(block)
+    valid_count = int(np.count_nonzero(finite))
+    z_sum = 0.0
+    z_sumsq = 0.0
+    z_min: float | None = None
+    z_max: float | None = None
+    if valid_count:
+        values = block[finite].astype(float)
+        z_sum = float(values.sum())
+        z_sumsq = float((values * values).sum())
+        z_min = float(values.min())
+        z_max = float(values.max())
+    output = np.where(finite, block, _NODATA).astype(np.float32)
+    return {
+        "row_off": int(row_off),
+        "col_off": int(col_off),
+        "window_h": int(window_h),
+        "window_w": int(window_w),
+        "output": output,
+        "ground_points_considered": ground_points_considered,
+        "windows_without_ground": windows_without_ground,
+        "valid_count": valid_count,
+        "z_sum": float(z_sum),
+        "z_sumsq": float(z_sumsq),
+        "z_min": z_min,
+        "z_max": z_max,
+    }
+
+
 def generate_dtm(
     paths: Sequence[Path],
     out_path: str | Path,
@@ -704,6 +811,7 @@ def generate_dtm(
     idw_power: float = _DEFAULT_IDW_POWER,
     idw_k: int = _DEFAULT_IDW_K,
     tile_infos: Sequence[dict[str, Any]] | None = None,
+    jobs: int = 1,
 ) -> dict[str, Any]:
     """Build a tiled float32 GeoTIFF DTM window by window with an edge margin."""
     import rasterio
@@ -777,80 +885,163 @@ def generate_dtm(
         "BIGTIFF": "IF_SAFER",
     }
 
-    with rasterio.open(out_path, "w", **profile) as dst:
-        dst.update_tags(
-            VERTICAL_REFERENCE_STATUS="verified",
-            VERTICAL_REFERENCE_SIDECAR=sidecar_name,
-            VERTICAL_REFERENCE_NOTE=_VERTICAL_TAG_NOTE,
-            SOURCE_DECISION="D-0032",
-            DTM_METHOD=method,
-            DTM_RESOLUTION_M=f"{resolution:g}",
-            GROUND_CLASS_CODES=",".join(str(int(c)) for c in ground_codes),
-        )
+    # Atomic write: build into a .partial file and rename only on success, so
+    # an interrupted or killed run never leaves a truncated dtm.tif behind.
+    partial_path = out_path.with_name(out_path.name + ".partial")
+    partial_path.unlink(missing_ok=True)
+    started = time.monotonic()
+    try:
+        with rasterio.open(partial_path, "w", **profile) as dst:
+            dst.update_tags(
+                VERTICAL_REFERENCE_STATUS="verified",
+                VERTICAL_REFERENCE_SIDECAR=sidecar_name,
+                VERTICAL_REFERENCE_NOTE=_VERTICAL_TAG_NOTE,
+                SOURCE_DECISION="D-0032",
+                DTM_METHOD=method,
+                DTM_RESOLUTION_M=f"{resolution:g}",
+                GROUND_CLASS_CODES=",".join(str(int(c)) for c in ground_codes),
+            )
 
-        for row_off in range(0, height, window_cells):
-            window_h = min(window_cells, height - row_off)
-            for col_off in range(0, width, window_cells):
-                window_w = min(window_cells, width - col_off)
-                window_count += 1
+            window_specs: list[tuple[int, int, int, int]] = []
+            for row_off in range(0, height, window_cells):
+                window_h = min(window_cells, height - row_off)
+                for col_off in range(0, width, window_cells):
+                    window_w = min(window_cells, width - col_off)
+                    window_specs.append((row_off, col_off, window_h, window_w))
 
-                core_min_x = min_x + col_off * resolution
-                core_max_x = min_x + (col_off + window_w) * resolution
-                core_max_y = max_y - row_off * resolution
-                core_min_y = max_y - (row_off + window_h) * resolution
+            effective_jobs = int(jobs)
+            if effective_jobs <= 0:
+                effective_jobs = int(os.cpu_count() or 1)
+            effective_jobs = max(1, min(effective_jobs, len(window_specs)))
 
-                margin = margin_cells * resolution
-                read_bbox = {
-                    "min_x": max(min_x, core_min_x - margin),
-                    "min_y": max(min_y, core_min_y - margin),
-                    "max_x": min(max_x, core_max_x + margin),
-                    "max_y": min(max_y, core_max_y + margin),
-                }
-                xs, ys, zs = _read_ground_points(
-                    infos, ground_codes, read_bbox, chunk_size
-                )
-                ground_points_considered += int(zs.size)
+            if effective_jobs > 1:
+                import multiprocessing
+                from collections import deque
+                from concurrent.futures import ProcessPoolExecutor
 
-                cols = np.arange(col_off, col_off + window_w)
-                rows = np.arange(row_off, row_off + window_h)
-                query_x = min_x + (cols + 0.5) * resolution
-                query_y = max_y - (rows + 0.5) * resolution
-                grid_x, grid_y = np.meshgrid(query_x, query_y)
-                query_xy = np.column_stack((grid_x.ravel(), grid_y.ravel()))
+                # Processes, not threads: the TIN build (qhull) holds the GIL, so
+                # threads gave no speed-up.  'spawn' gives each worker a clean
+                # interpreter (no inherited GDAL/rasterio state); a worker that
+                # dies raises BrokenProcessPool instead of hanging the run.
+                _progress(f"{len(window_specs)} windows, {effective_jobs} worker processes")
+                with ProcessPoolExecutor(
+                    max_workers=effective_jobs,
+                    mp_context=multiprocessing.get_context("spawn"),
+                ) as executor:
+                    # All windows are queued up front so no worker idles behind a
+                    # slow window (each result is one small float32 block).
+                    # Futures are consumed in submission (row-major) order, so
+                    # writes/stats stay byte-identical to sequential.
+                    futures: deque[Any] = deque()
 
-                if zs.size == 0:
-                    windows_without_ground += 1
-                    prediction = np.full(query_xy.shape[0], np.nan, dtype=float)
-                elif method == "linear":
-                    prediction = _linear_interpolate(
-                        np.column_stack((xs, ys)), zs, query_xy
+                    def _submit(spec: tuple[int, int, int, int]) -> None:
+                        futures.append(
+                            executor.submit(
+                                _process_one_window,
+                                min_x=min_x,
+                                min_y=min_y,
+                                max_x=max_x,
+                                max_y=max_y,
+                                resolution=resolution,
+                                row_off=spec[0],
+                                col_off=spec[1],
+                                window_h=spec[2],
+                                window_w=spec[3],
+                                margin_cells=margin_cells,
+                                infos=infos,
+                                ground_codes=ground_codes,
+                                chunk_size=chunk_size,
+                                method=method,
+                                idw_power=idw_power,
+                                idw_k=idw_k,
+                                effective_gap_m=effective_gap_m,
+                            )
+                        )
+
+                    for spec in window_specs:
+                        _submit(spec)
+
+                    for index in range(len(window_specs)):
+                        result = futures.popleft().result()
+                        window_count += 1
+                        _progress(
+                            f"window {window_count}/{len(window_specs)} "
+                            f"({result['ground_points_considered']} ground pts, "
+                            f"{time.monotonic() - started:.0f} s elapsed)"
+                        )
+                        ground_points_considered += int(result["ground_points_considered"])
+                        windows_without_ground += int(result["windows_without_ground"])
+                        cells_valid += int(result["valid_count"])
+                        z_sum += float(result["z_sum"])
+                        z_sumsq += float(result["z_sumsq"])
+                        if result["z_min"] is not None:
+                            block_min = float(result["z_min"])
+                            z_min = block_min if z_min is None else min(z_min, block_min)
+                        if result["z_max"] is not None:
+                            block_max = float(result["z_max"])
+                            z_max = block_max if z_max is None else max(z_max, block_max)
+                        dst.write(
+                            result["output"],
+                            1,
+                            window=Window(
+                                result["col_off"],
+                                result["row_off"],
+                                result["window_w"],
+                                result["window_h"],
+                            ),
+                        )
+            else:
+                for spec in window_specs:
+                    result = _process_one_window(
+                        min_x=min_x,
+                        min_y=min_y,
+                        max_x=max_x,
+                        max_y=max_y,
+                        resolution=resolution,
+                        row_off=spec[0],
+                        col_off=spec[1],
+                        window_h=spec[2],
+                        window_w=spec[3],
+                        margin_cells=margin_cells,
+                        infos=infos,
+                        ground_codes=ground_codes,
+                        chunk_size=chunk_size,
+                        method=method,
+                        idw_power=idw_power,
+                        idw_k=idw_k,
+                        effective_gap_m=effective_gap_m,
                     )
-                else:
-                    prediction = _idw_interpolate(
-                        np.column_stack((xs, ys)),
-                        zs,
-                        query_xy,
-                        power=idw_power,
-                        k=idw_k,
-                        max_gap_m=effective_gap_m,
+                    window_count += 1
+                    _progress(
+                        f"window {window_count}/{len(window_specs)} "
+                        f"({result['ground_points_considered']} ground pts, "
+                        f"{time.monotonic() - started:.0f} s elapsed)"
+                    )
+                    ground_points_considered += int(result["ground_points_considered"])
+                    windows_without_ground += int(result["windows_without_ground"])
+                    cells_valid += int(result["valid_count"])
+                    z_sum += float(result["z_sum"])
+                    z_sumsq += float(result["z_sumsq"])
+                    if result["z_min"] is not None:
+                        block_min = float(result["z_min"])
+                        z_min = block_min if z_min is None else min(z_min, block_min)
+                    if result["z_max"] is not None:
+                        block_max = float(result["z_max"])
+                        z_max = block_max if z_max is None else max(z_max, block_max)
+                    dst.write(
+                        result["output"],
+                        1,
+                        window=Window(
+                            result["col_off"],
+                            result["row_off"],
+                            result["window_w"],
+                            result["window_h"],
+                        ),
                     )
 
-                block = prediction.reshape(window_h, window_w)
-                finite = np.isfinite(block)
-                valid_count = int(np.count_nonzero(finite))
-                cells_valid += valid_count
-                if valid_count:
-                    values = block[finite].astype(float)
-                    z_sum += float(values.sum())
-                    z_sumsq += float((values * values).sum())
-                    block_min = float(values.min())
-                    block_max = float(values.max())
-                    z_min = block_min if z_min is None else min(z_min, block_min)
-                    z_max = block_max if z_max is None else max(z_max, block_max)
-                output = np.where(finite, block, _NODATA).astype(np.float32)
-                dst.write(
-                    output, 1, window=Window(col_off, row_off, window_w, window_h)
-                )
+    except BaseException:
+        partial_path.unlink(missing_ok=True)
+        raise
 
     cells_total = width * height
     z_mean = z_sum / cells_valid if cells_valid else None
@@ -862,13 +1053,16 @@ def generate_dtm(
 
     if cells_valid == 0:
         try:
-            out_path.unlink(missing_ok=True)
+            partial_path.unlink(missing_ok=True)
         except OSError:
             pass
         raise ValueError(
             "no ground points found in the DTM extent; refusing to keep an "
             "empty raster"
         )
+
+    os.replace(partial_path, out_path)
+    _progress(f"done in {time.monotonic() - started:.0f} s -> {out_path}")
 
     return {
         "format": "pnoa_dtm_v1",
@@ -935,6 +1129,8 @@ def generate_dtm(
             "margin_cells": int(margin_cells),
             "edge_margin_m": float(margin_cells * resolution),
             "chunk_size": int(chunk_size),
+            "jobs": int(effective_jobs),
+            "parallelism": "processes (spawn)" if effective_jobs > 1 else "sequential",
             "idw_power": float(idw_power),
             "idw_k": int(idw_k),
             "max_gap_m": effective_gap_m,
@@ -1093,6 +1289,7 @@ def run(root: Path, config: dict, argv: list[str]) -> int:
             idw_power=float(parsed["idw_power"]),
             idw_k=int(parsed["idw_k"]),
             tile_infos=infos,
+            jobs=int(parsed["jobs"]),
         )
         meta["resolution_decisions"] = decisions
         meta["comparison"] = comparison
@@ -1103,7 +1300,9 @@ def run(root: Path, config: dict, argv: list[str]) -> int:
 
         sidecar = Path(str(out_path) + ".json")
         payload = json.dumps(meta, indent=2, sort_keys=True, allow_nan=False)
-        sidecar.write_text(payload + "\n", encoding="utf-8")
+        partial_sidecar = sidecar.with_name(sidecar.name + ".partial")
+        partial_sidecar.write_text(payload + "\n", encoding="utf-8")
+        os.replace(partial_sidecar, sidecar)
         print(payload)
         return 0
     except ValueError as exc:

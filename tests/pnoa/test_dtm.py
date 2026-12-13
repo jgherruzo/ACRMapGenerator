@@ -12,6 +12,7 @@ sidecar.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -469,3 +470,168 @@ def test_rejects_non_25830_tile_crs(tmp_path):
     assert rc == 2
     assert "25830" in err.getvalue()
     assert not out.exists()
+
+
+# ---------------------------------------------------------------------------
+# 6. Parallel window generation (T-25): jobs > 1 must not change the result
+# ---------------------------------------------------------------------------
+#
+# The sequential-vs-parallel comparison uses a sloped plane at the same
+# density as ``_dense_ground`` (20 x 20 points, 4 ground pts/m^2): on the flat
+# 10 m plane a window written at the wrong offset would still read as 10 m,
+# so it could not fail.  On the slope, a misplaced, dropped or duplicated
+# window changes the array.  Determinism and CLI tests use ``_dense_ground``.
+
+
+def _dense_ground_slope(folder, name, n=20):
+    """400 class-2 points on z = 0.1 x + 0.2 y + 5 over the 10 x 10 m footprint."""
+    x, y, _ = _ground_grid(n)
+    z = 0.1 * x + 0.2 * y + 5.0
+    return _write_tile(
+        folder, name, x=x, y=y, z=z, classification=np.full(x.size, 2)
+    )
+
+
+def _read_dtm_array(path):
+    with rasterio.open(path) as ds:
+        return ds.read(1)
+
+
+def test_parallel_window_generation_matches_sequential(tmp_path):
+    path = _dense_ground_slope(tmp_path / "raw" / "laz", "dense_slope")
+    out_sequential = tmp_path / "out" / "sequential" / "dtm.tif"
+    out_parallel = tmp_path / "out" / "parallel" / "dtm.tif"
+
+    # 1.0 m cells over 10 m => a 10 x 10 raster; window_cells=5 => 2 x 2 windows.
+    meta_sequential = dtm.generate_dtm(
+        [path], out_sequential, resolution=1.0,
+        window_cells=5, margin_cells=1, jobs=1,
+    )
+    meta_parallel = dtm.generate_dtm(
+        [path], out_parallel, resolution=1.0,
+        window_cells=5, margin_cells=1, jobs=4,
+    )
+
+    assert meta_sequential["counts"]["windows"] == 4
+    assert meta_parallel["counts"]["windows"] == 4
+    assert meta_parallel["counts"]["cells_valid"] == (
+        meta_sequential["counts"]["cells_valid"]
+    )
+
+    sequential = _read_dtm_array(out_sequential)
+    parallel = _read_dtm_array(out_parallel)
+    assert parallel.shape == sequential.shape
+
+    nodata = np.float32(-9999.0)
+    assert np.array_equal(parallel != nodata, sequential != nodata)
+    assert np.array_equal(parallel, sequential)
+
+
+def test_parallel_generation_is_deterministic(tmp_path):
+    path, *_ = _dense_ground(tmp_path / "raw" / "laz", "dense")
+    # Same basename in both directories so the sidecar-name raster tag matches.
+    out_first = tmp_path / "run1" / "dtm.tif"
+    out_second = tmp_path / "run2" / "dtm.tif"
+
+    # 0.5 m cells over 10 m => 20 x 20 cells; window_cells=4 => 25 windows.
+    meta_first = dtm.generate_dtm(
+        [path], out_first, resolution=0.5,
+        window_cells=4, margin_cells=1, jobs=4,
+    )
+    meta_second = dtm.generate_dtm(
+        [path], out_second, resolution=0.5,
+        window_cells=4, margin_cells=1, jobs=4,
+    )
+
+    assert meta_first["counts"]["windows"] == 25
+    assert meta_second["counts"]["windows"] == meta_first["counts"]["windows"]
+    assert meta_second["counts"]["cells_valid"] == (
+        meta_first["counts"]["cells_valid"]
+    )
+
+    first = _read_dtm_array(out_first)
+    second = _read_dtm_array(out_second)
+    assert second.shape == first.shape
+
+    nodata = np.float32(-9999.0)
+    assert np.array_equal(second != nodata, first != nodata)
+    assert np.array_equal(second, first)
+
+    # T-25 determinism is byte-level: reruns must hash identically.
+    assert hashlib.sha256(out_second.read_bytes()).hexdigest() == (
+        hashlib.sha256(out_first.read_bytes()).hexdigest()
+    )
+
+
+@pytest.mark.parametrize("jobs", ["2", "0", "-1"])
+def test_run_jobs_cli_parsing_resolves_and_writes(tmp_path, jobs):
+    # --jobs 2 exercises the parallel path through the CLI.  --jobs 0 / -1 must
+    # resolve (to the CPU count in generate_dtm), not crash the thread pool.
+    path, *_ = _dense_ground(tmp_path / "raw" / "laz", "dense")
+    out = tmp_path / "processed" / "terrain" / "dtm.tif"
+
+    stdout, stderr = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+        rc = dtm.run(
+            root=tmp_path,
+            config={},
+            argv=[
+                str(path),
+                "--out", str(out),
+                "--resolution", "0.5",
+                "--window-cells", "5",
+                "--margin-cells", "1",
+                "--jobs", jobs,
+            ],
+        )
+
+    assert rc == 0, stderr.getvalue()
+    assert stderr.getvalue() == ""
+    assert out.is_file()
+    assert Path(str(out) + ".json").is_file()
+
+    data = _read_dtm_array(out)
+    valid = data != np.float32(-9999.0)
+    assert valid.any()
+    # Flat class-2 ground at 10 m, whatever the resolved worker count was.
+    assert np.allclose(data[valid], 10.0, atol=1e-4)
+
+
+# ---------------------------------------------------------------------------
+# 7. Atomic output (T-25): a failed run never leaves a truncated dtm.tif and
+#    never destroys the previous good raster.
+# ---------------------------------------------------------------------------
+
+
+def test_failed_run_keeps_previous_raster_and_leaves_no_partial(tmp_path, monkeypatch):
+    path = _dense_ground_slope(tmp_path / "raw" / "laz", "dense_slope")
+    out = tmp_path / "processed" / "terrain" / "dtm.tif"
+
+    dtm.generate_dtm([path], out, resolution=1.0, window_cells=5, margin_cells=1)
+    good = out.read_bytes()
+
+    calls = {"n": 0}
+    real = dtm._process_one_window
+
+    def flaky(**kwargs):
+        calls["n"] += 1
+        if calls["n"] == 3:
+            raise RuntimeError("simulated crash mid-run")
+        return real(**kwargs)
+
+    monkeypatch.setattr(dtm, "_process_one_window", flaky)
+    with pytest.raises(RuntimeError, match="simulated crash"):
+        dtm.generate_dtm([path], out, resolution=1.0, window_cells=5, margin_cells=1)
+
+    assert out.read_bytes() == good
+    assert not out.with_name(out.name + ".partial").exists()
+
+
+def test_parallel_records_jobs_in_metadata(tmp_path):
+    path = _dense_ground_slope(tmp_path / "raw" / "laz", "dense_slope")
+    out = tmp_path / "out" / "dtm.tif"
+    meta = dtm.generate_dtm(
+        [path], out, resolution=1.0, window_cells=5, margin_cells=1, jobs=2
+    )
+    assert meta["interpolation"]["jobs"] == 2
+    assert meta["interpolation"]["parallelism"] == "processes (spawn)"
