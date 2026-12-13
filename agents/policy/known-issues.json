@@ -59,11 +59,11 @@
     },
     {
       "id": "KNOWN-009",
-      "what": "",
-      "accepted_because": "",
-      "watch": "",
-      "probes": "",
-      "title": "Model drift: agent files use opencode-go models instead of policy free tiers | 2026-12-13: opencode-go/iceman-contributor-free fails in OpenCode 1.19.6 with backend protocol error (reasoning_details). geodesy-specialist -> beam-contributor, code-reviewer -> subq-savant-1.4-free.",
+      "what": "Human switched .opencode/agents/*.md and packs to opencode-go models (beam-contributor, muse-ember-1.1-free, subq-savant-1.4-free) due to free-tier rate limits. 2026-12-13: iceman-contributor-free dropped (backend protocol error 'reasoning_details' in OpenCode 1.19.6); geodesy-specialist -> beam-contributor, code-reviewer -> subq-savant-1.4-free.",
+      "accepted_because": "Intentional human decision to keep working past free-tier limits; non-blocking.",
+      "watch": "check_policy E_POLICY_DRIFT and the 3 drift tests in test_team_policy are expected; any other E_ code is a real failure. Do not run gen_agents.py without --tier overrides.",
+      "probes": "grep -h '^model:' .opencode/agents/*.md | sort | uniq -c",
+      "title": "Model drift: agent files use opencode-go models instead of policy free tiers",
       "blocking": false
     }
   ]
