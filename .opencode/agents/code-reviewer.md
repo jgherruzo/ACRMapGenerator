@@ -1,7 +1,7 @@
 ---
 description: Reviews diffs against the spec non-negotiables, the ponytail rule and the verify checklist. Writes reviews only.
 mode: subagent
-model: opencode-go/iceman-contributor-free
+model: opencode-go/subq-savant-1.4-free
 ---
 <!-- GENERATED from agents/policy/agent_policy.json by scripts/agents/gen_agents.py. Do not edit; change the policy and regenerate. -->
 

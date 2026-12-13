@@ -1,7 +1,7 @@
 ---
 description: CRS and vertical reference authority (release-blocking). Writes geodesy ADRs; never edits code.
 mode: subagent
-model: opencode-go/iceman-contributor-free
+model: opencode-go/beam-contributor
 ---
 <!-- GENERATED from agents/policy/agent_policy.json by scripts/agents/gen_agents.py. Do not edit; change the policy and regenerate. -->
 
